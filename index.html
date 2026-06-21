@@ -30,7 +30,7 @@
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%}
   body{
-    font-family:"Baloo 2","Segoe UI Rounded","Nunito",system-ui,sans-serif;
+    font-family:"Baloo 2","Quicksand","Nunito","Segoe UI Rounded",ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif;
     background:
       radial-gradient(circle at 30% 0%, #1a2f4d 0%, var(--bg) 60%),
       var(--bg);
@@ -133,8 +133,10 @@
   @keyframes pulse{50%{outline-color:#fff}}
 
   /* marble run = binary decision tree */
-  .run{position:relative;width:100%;height:280px;margin-top:6px}
-  .run svg{width:100%;height:100%;display:block;overflow:visible}
+  .run{position:relative;width:100%;margin-top:6px}
+  /* svg height is set in JS to its viewBox height (1px = 1 unit) so the tree
+     never stretches — circles and the marble stay perfectly round at any width */
+  .run svg{width:100%;display:block;overflow:visible}
   .edge{stroke:var(--rail);stroke-width:2.5;fill:none;opacity:.3}
   .edge.taken{stroke:var(--blue-deep);stroke-width:4;opacity:.9}
   .edge.hintpath{stroke:var(--gold);opacity:1;stroke-width:5;
@@ -184,8 +186,10 @@
 
   /* live readout */
   .readout{display:flex;align-items:center;justify-content:center;gap:10px;margin:14px 0 4px}
-  .readout .eq{font-size:20px;color:#bcd0ec;font-weight:700}
-  .readout .num{font-size:40px;font-weight:800;color:#fff}
+  /* the live readout is the CURRENT value — kept softer than the white goal
+     number above so the two big numbers don't compete; turns green on match */
+  .readout .eq{font-size:20px;color:#8ea6c7;font-weight:700}
+  .readout .num{font-size:40px;font-weight:800;color:#cfe0f5}
   .readout .num.match{color:var(--on);text-shadow:0 3px 0 #1c8f50}
 
   /* answer buttons (read mode) */
@@ -231,6 +235,18 @@
   .confetti{position:fixed;top:-10px;width:9px;height:14px;border-radius:2px;z-index:25;
     animation:fall linear forwards}
   @keyframes fall{to{transform:translateY(105vh) rotate(540deg);opacity:.9}}
+
+  /* keyboard focus ring for the tappable guess-mode slots */
+  .slot.pick:focus-visible{outline:3px solid var(--gold);outline-offset:2px;z-index:1}
+
+  /* respect reduced-motion: kill the looping/decorative animations, keep the
+     marble's static landing (the JS skips its drop + confetti separately) */
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{
+      animation-duration:.001ms!important;animation-iteration-count:1!important;
+      transition-duration:.001ms!important;scroll-behavior:auto!important;
+    }
+  }
 </style>
 </head>
 <body>
@@ -261,7 +277,7 @@
 <div class="machine">
   <div class="board">
     <div class="levers" id="levers"></div>
-    <div class="run"><svg id="runSvg" preserveAspectRatio="none"></svg></div>
+    <div class="run"><svg id="runSvg"></svg></div>
     <div class="slots" id="slots"></div>
   </div>
 
@@ -300,6 +316,7 @@
   let guessOver = false;     // Gæt tallet: round finished
 
   const $ = id => document.getElementById(id);
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const leversEl=$("levers"), slotsEl=$("slots"), svg=$("runSvg"),
         liveNum=$("liveNum"), promptEl=$("prompt"), answersEl=$("answers"),
         barEl=$("bar"), toast=$("toast");
@@ -389,7 +406,12 @@
         if(guessOver && n===secret) s.classList.add("lit");
         if(!guessOver && n>=gLo && n<=gHi){
           s.classList.add("pick");
+          // keyboard + screen-reader operable (not just a clickable div)
+          s.setAttribute("role","button");
+          s.setAttribute("tabindex","0");
+          s.setAttribute("aria-label","Gæt "+n);
           s.onclick=()=>guessSlot(n);
+          s.onkeydown=(e)=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); guessSlot(n); } };
         }
       }
       s.setAttribute("data-n", n);
@@ -404,8 +426,13 @@
   // "Preview" highlights the path the current levers take (and the marble).
   function buildRun(){
     const n=bitsCount();
-    const W=1000, H=26+n*40+16;
+    // Match the viewBox width to the SVG's real pixel width so the drawing is
+    // never stretched horizontally — circles and the marble stay round. Height
+    // is driven from the same px scale (1 unit = 1px), so no vertical stretch.
+    const H=26+n*40+16;
+    const W=Math.round(svg.clientWidth) || 1000;
     svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+    svg.style.height=H+"px";
     const topY=16, rowH=40;
     const cx=(lo,hi)=> ((lo+hi+1)/2) / (maxVal()+1) * W;
 
@@ -446,8 +473,10 @@
 
         const loCls=`edge${loOn?" taken":""}${loHint?" hintpath":""}${loAlive?" alive":""}${loDead?" dead":""}`;
         const hiCls=`edge${hiOn?" taken":""}${hiHint?" hintpath":""}${hiAlive?" alive":""}${hiDead?" dead":""}`;
-        edges+=`<path class="${loCls}" d="M ${node.x} ${y} Q ${node.x} ${y+rowH*0.5}, ${lo.x} ${childY}"/>`;
-        edges+=`<path class="${hiCls}" d="M ${node.x} ${y} Q ${node.x} ${y+rowH*0.5}, ${hi.x} ${childY}"/>`;
+        // control point level with the parent (at the child's x): the edge
+        // sweeps OUT sideways first, then drops straight down into the child
+        edges+=`<path class="${loCls}" d="M ${node.x} ${y} Q ${lo.x} ${y}, ${lo.x} ${childY}"/>`;
+        edges+=`<path class="${hiCls}" d="M ${node.x} ${y} Q ${hi.x} ${y}, ${hi.x} ${childY}"/>`;
         nodes+=`<circle class="node${preview&&node.onPath?" onpath":""}" cx="${node.x}" cy="${y}" r="4"/>`;
 
         lo.onPath = preview && node.onPath && !goRight;
@@ -482,6 +511,7 @@
 
   // drop the marble down through the forks it actually takes
   function animateMarble(){
+    if(reduceMotion.matches)return;   // marble already parked at its leaf
     const ball=svg.querySelector(".marble");
     if(!ball||lastPath.length<2)return;
     const o=lastPath[0];
@@ -499,8 +529,9 @@
       promptEl.innerHTML=`<div class="label">Hvilket tal er det?</div>
         <div class="target small">Tryk på det rigtige</div>`;
     }else if(mode==="count"){
-      promptEl.innerHTML=`<div class="label">Tryk +1 og se hvad der sker</div>
-        <div class="target">${countVal}</div>`;
+      // no big number here — the "= N" readout below the board is the value,
+      // so we don't show it twice
+      promptEl.innerHTML=`<div class="label">Tryk +1 og se hvad der sker</div>`;
     }else if(mode==="guess"){
       let msg;
       if(guessOver){ msg=`Tallet var ${secret}!`; }
@@ -653,6 +684,7 @@
   }
 
   function confetti(){
+    if(reduceMotion.matches)return;   // skip the falling pieces for reduced motion
     const cols=["#ff3b30","#2e9bff","#3ddc84","#ffcd2e","#b06bff"];
     for(let i=0;i<26;i++){
       const c=document.createElement("div");
@@ -695,6 +727,10 @@
     };
   });
   setLevelButtons();
+
+  // re-fit the tree when the viewport width changes (keeps circles round)
+  let resizeT;
+  window.addEventListener("resize",()=>{ clearTimeout(resizeT); resizeT=setTimeout(buildRun,120); });
 
   // go
   newRound(false);

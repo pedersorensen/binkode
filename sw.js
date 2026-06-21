@@ -1,5 +1,5 @@
 // BinKode service worker — cache the app shell so it runs fully offline.
-const CACHE = "binkode-v3";
+const CACHE = "binkode-v5";
 const ASSETS = [
   "./",
   "./index.html",
