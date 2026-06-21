@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BinKode</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0e1b2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BinKode">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+  /* ---- design tokens ---- */
+  :root{
+    --bg:#0e1b2e;          /* deep navy "circuit board" */
+    --bg2:#13243d;
+    --panel:#f4f6fb;       /* clear-plastic white */
+    --ink:#102036;
+    --rail:#9fb3cf;
+    --accent:#ff3b30;      /* the toy's red */
+    --accent-deep:#cc2f26;
+    --blue:#2e9bff;        /* lever blue */
+    --blue-deep:#1f6fc4;
+    --on:#3ddc84;          /* lit / correct */
+    --gold:#ffcd2e;
+    --shadow:rgba(8,18,34,.45);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:"Baloo 2","Segoe UI Rounded","Nunito",system-ui,sans-serif;
+    background:
+      radial-gradient(circle at 30% 0%, #1a2f4d 0%, var(--bg) 60%),
+      var(--bg);
+    color:var(--panel);
+    min-height:100%;
+    display:flex;flex-direction:column;align-items:center;
+    overflow-x:hidden;
+    user-select:none;
+  }
+  /* faint binary texture, like the board print */
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;opacity:.05;
+    background-image:repeating-linear-gradient(90deg,#7fd0ff 0 2px,transparent 2px 22px);
+    mask:radial-gradient(circle at 50% 30%, #000 0%, transparent 75%);
+  }
+
+  header{
+    width:100%;max-width:720px;padding:18px 20px 6px;
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+  }
+  .logo{display:flex;align-items:baseline;gap:2px;font-weight:800;letter-spacing:.5px}
+  .logo .b{font-size:30px;color:#fff}
+  .logo .k{font-size:30px;color:var(--accent)}
+  .logo .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);align-self:flex-end;margin-bottom:7px;margin-left:1px}
+
+  .levelpick{display:flex;align-items:center;gap:5px;font-weight:700;font-size:13px;color:#bcd0ec}
+  .levelpick span{margin-right:2px}
+  .lvlbtn{
+    font-family:inherit;font-weight:800;font-size:15px;cursor:pointer;border:none;
+    width:34px;height:34px;border-radius:10px;color:#0c1830;background:#9fb3cf;
+    transition:transform .08s,background .15s;
+  }
+  .lvlbtn.active{background:var(--gold);box-shadow:0 3px 0 #c79b15}
+  .lvlbtn:active{transform:translateY(2px)}
+
+  /* mode toggle */
+  .modes{display:flex;gap:8px;margin:6px 0 2px;flex-wrap:wrap;justify-content:center;max-width:460px;padding:0 10px}
+  .modes button{
+    font-family:inherit;font-weight:700;font-size:14px;cursor:pointer;
+    border:none;border-radius:999px;padding:9px 14px;color:#0c1830;
+    background:#9fb3cf;transition:transform .1s, background .2s;
+  }
+  .modes button.active{background:var(--gold);box-shadow:0 4px 0 #c79b15}
+  .modes button:active{transform:translateY(2px)}
+
+  .previewtoggle{display:flex;align-items:center;gap:8px;margin:2px 0 0;
+    font-weight:700;font-size:14px;color:#cfe0f5;cursor:pointer}
+  .previewtoggle input{width:0;height:0;position:absolute;opacity:0}
+  .previewtoggle span{position:relative;padding-left:50px}
+  .previewtoggle span::before{content:"";position:absolute;left:0;top:50%;
+    transform:translateY(-50%);width:42px;height:24px;border-radius:999px;
+    background:#445b7d;transition:background .2s}
+  .previewtoggle span::after{content:"";position:absolute;left:3px;top:50%;
+    transform:translateY(-50%);width:18px;height:18px;border-radius:50%;
+    background:#fff;transition:transform .2s}
+  .previewtoggle input:checked + span::before{background:var(--on)}
+  .previewtoggle input:checked + span::after{transform:translate(18px,-50%)}
+  .previewtoggle input:focus-visible + span::before{outline:3px solid var(--gold);outline-offset:2px}
+
+  /* prompt */
+  .prompt{
+    text-align:center;margin:14px 0 6px;min-height:64px;
+  }
+  .prompt .label{font-size:16px;color:#bcd0ec;font-weight:600}
+  .prompt .target{
+    font-size:60px;font-weight:800;line-height:1;color:#fff;
+    text-shadow:0 3px 0 var(--accent-deep);
+  }
+  .prompt .target.small{font-size:34px;text-shadow:none;color:var(--gold)}
+
+  /* ---- the machine ---- */
+  .machine{
+    position:relative;width:100%;max-width:720px;padding:0 14px 10px;
+  }
+  .board{
+    background:linear-gradient(180deg,#dfe7f4,#f4f6fb);
+    border-radius:22px;padding:14px 12px 10px;
+    box-shadow:0 14px 30px var(--shadow), inset 0 2px 0 #fff;
+    border:3px solid #c2cee3;
+  }
+
+  /* levers row */
+  .levers{display:flex;gap:8px;justify-content:center}
+  .bit{flex:1;max-width:120px;display:flex;flex-direction:column;align-items:center}
+  .lever{
+    width:100%;border:none;cursor:pointer;font-family:inherit;
+    border-radius:14px;padding:14px 0 16px;position:relative;
+    background:#cdd8ea;color:#5b6b85;font-weight:800;
+    box-shadow:0 5px 0 #aab8d0;transition:transform .08s, box-shadow .08s, background .15s, color .15s;
+  }
+  .lever .pow{font-size:13px;opacity:.8;display:block}
+  .lever .val{font-size:26px;display:block;line-height:1}
+  .lever.on{
+    background:linear-gradient(180deg,var(--blue),var(--blue-deep));
+    color:#fff;box-shadow:0 5px 0 #15518f;
+  }
+  .lever:active{transform:translateY(3px);box-shadow:0 2px 0 #aab8d0}
+  .lever.on:active{box-shadow:0 2px 0 #15518f}
+  .lever.hint{outline:4px dashed var(--gold);outline-offset:3px;animation:pulse 1s infinite}
+  @keyframes pulse{50%{outline-color:#fff}}
+
+  /* marble run = binary decision tree */
+  .run{position:relative;width:100%;height:280px;margin-top:6px}
+  .run svg{width:100%;height:100%;display:block;overflow:visible}
+  .edge{stroke:var(--rail);stroke-width:2.5;fill:none;opacity:.3}
+  .edge.taken{stroke:var(--blue-deep);stroke-width:4;opacity:.9}
+  .edge.hintpath{stroke:var(--gold);opacity:1;stroke-width:5;
+    stroke-dasharray:7 7;animation:flow 1s linear infinite}
+  @keyframes flow{to{stroke-dashoffset:-28}}
+  .node{fill:#c2cee3;opacity:.6}
+  .node.onpath{fill:var(--blue-deep);opacity:1}
+  .forklabel{font-size:11px;font-weight:800;fill:#5b6b85}
+  .marble{fill:var(--accent);stroke:#fff;stroke-width:2;
+    filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
+
+  /* slots 0..max  (compact ticks; the lit one pops) */
+  .slots{display:flex;gap:2px;justify-content:center;margin-top:6px}
+  .slot{
+    flex:1;min-width:0;text-align:center;font-weight:800;font-size:0;
+    color:#7d8aa3;background:#e7edf7;border-radius:5px;padding:10px 0 4px;
+    transition:background .2s,color .2s,transform .2s;position:relative;
+  }
+  .slot::after{content:attr(data-n);position:absolute;left:0;right:0;bottom:3px;
+    font-size:10px;opacity:.55}
+  .slot.lit{background:var(--accent);transform:translateY(-3px);
+    box-shadow:0 4px 0 var(--accent-deep)}
+  .slot.lit::after{color:#fff;opacity:1;font-size:12px;font-weight:800}
+  .slot.goal{outline:3px solid var(--gold);outline-offset:1px}
+  .slot.goal::after{opacity:1;color:#b8860b}
+
+  /* when many slots, hide resting numbers; only lit + goal stay legible */
+  .slots.dense .slot::after{content:""}
+  .slots.dense .slot.lit::after{content:attr(data-n)}
+  .slots.dense .slot.goal::after{content:attr(data-n)}
+
+  /* read mode: the marble still lands and lights a slot, but never reveal its
+     number — reading which value that is, is the whole question */
+  .slots.readmode .slot::after{content:""}
+  .slots.readmode .slot.lit::after{content:""}
+
+  /* guess mode (binary search) */
+  .slots.guessmode .slot::after{content:attr(data-n)}
+  .slot.pick{cursor:pointer}
+  .slot.pick:hover{background:#d3ddee}
+  .slot.dead{opacity:.25;pointer-events:none}
+  .slot.miss{background:#ffd1ce}
+  .slot.miss::after{color:#b3261e;opacity:1}
+  /* edges dim/brighten by surviving range */
+  .edge.dead{opacity:.12}
+  .edge.alive{stroke:var(--blue-deep);opacity:.85}
+
+  /* live readout */
+  .readout{display:flex;align-items:center;justify-content:center;gap:10px;margin:14px 0 4px}
+  .readout .eq{font-size:20px;color:#bcd0ec;font-weight:700}
+  .readout .num{font-size:40px;font-weight:800;color:#fff}
+  .readout .num.match{color:var(--on);text-shadow:0 3px 0 #1c8f50}
+
+  /* answer buttons (read mode) */
+  .answers{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0 0}
+  .answers button{
+    font-family:inherit;font-weight:800;font-size:20px;cursor:pointer;border:none;
+    border-radius:14px;padding:12px 18px;background:var(--panel);color:var(--ink);
+    box-shadow:0 5px 0 #aab8d0;transition:transform .08s,box-shadow .08s;
+  }
+  .answers button:active{transform:translateY(3px);box-shadow:0 2px 0 #aab8d0}
+  .answers button.wrong{background:#ffd1ce;animation:shake .3s}
+  @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+
+  /* action bar */
+  .bar{display:flex;gap:10px;justify-content:center;margin:18px 0 30px;flex-wrap:wrap}
+  .btn{
+    font-family:inherit;font-weight:800;font-size:17px;cursor:pointer;border:none;
+    border-radius:16px;padding:13px 22px;color:#0c1830;
+    box-shadow:0 5px 0 rgba(0,0,0,.25);transition:transform .08s,box-shadow .08s,opacity .2s;
+  }
+  .btn:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+  .btn.check{background:var(--on)}
+  .btn.hint{background:var(--gold)}
+  .btn.ghost{background:#9fb3cf}
+  .btn[disabled]{opacity:.4;pointer-events:none}
+
+  /* win overlay */
+  .toast{
+    position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+    background:rgba(8,18,34,.6);backdrop-filter:blur(3px);z-index:30;
+  }
+  .toast.show{display:flex}
+  .card{
+    background:var(--panel);color:var(--ink);border-radius:24px;padding:30px 34px;
+    text-align:center;box-shadow:0 20px 50px var(--shadow);max-width:320px;
+    animation:pop .3s;
+  }
+  @keyframes pop{from{transform:scale(.7);opacity:0}}
+  .card .big{font-size:54px;margin-bottom:6px}
+  .card h2{margin:0 0 4px;font-size:26px}
+  .card p{margin:0 0 18px;color:#54657f;font-weight:600}
+
+  .confetti{position:fixed;top:-10px;width:9px;height:14px;border-radius:2px;z-index:25;
+    animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(105vh) rotate(540deg);opacity:.9}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><span class="b">Bin</span><span class="k">Kode</span><span class="dot"></span></div>
+  <div class="levelpick">
+    <span>Cifre:</span>
+    <button class="lvlbtn" data-bits="4">4</button>
+    <button class="lvlbtn" data-bits="5">5</button>
+    <button class="lvlbtn" data-bits="6">6</button>
+  </div>
+</header>
+
+<div class="modes">
+  <button id="modeSet" class="active">Sæt tallet</button>
+  <button id="modeRead">Læs tallet</button>
+  <button id="modeCount">Tæl op</button>
+  <button id="modeGuess">Gæt tallet</button>
+</div>
+
+<label class="previewtoggle" id="previewToggle">
+  <input type="checkbox" id="previewChk" checked>
+  <span>Vis kuglens vej</span>
+</label>
+
+<div class="prompt" id="prompt"></div>
+
+<div class="machine">
+  <div class="board">
+    <div class="levers" id="levers"></div>
+    <div class="run"><svg id="runSvg" preserveAspectRatio="none"></svg></div>
+    <div class="slots" id="slots"></div>
+  </div>
+
+  <div class="readout" id="readout">
+    <span class="eq">=</span>
+    <span class="num" id="liveNum">0</span>
+  </div>
+
+  <div class="answers" id="answers"></div>
+</div>
+
+<div class="bar" id="bar"></div>
+
+<div class="toast" id="toast">
+  <div class="card" id="card">
+    <div class="big" id="cardBig">⭐</div>
+    <h2 id="cardTitle">Flot!</h2>
+    <p id="cardText"></p>
+    <button class="btn check" id="nextBtn">Videre</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  // ---- the player picks how many binary digits to practice; it stays put ----
+  let bits = 4;              // 4 -> 0..15, 5 -> 0..31, 6 -> 0..63
+  let mode = "set";          // "set" | "read"
+  let target = 0;            // the goal number
+  let bitsState = [];        // current lever states (0/1), index 0 = MSB
+  let locked = false;        // during win animation
+  let preview = true;        // show the marble's path through the tree
+  let countVal = 0;          // Tæl op: current counter value
+  let secret = 0;            // Gæt tallet: the hidden number
+  let gLo = 0, gHi = 0;      // Gæt tallet: surviving search range
+  let lastGuess = null;      // Gæt tallet: last guessed slot
+  let guessOver = false;     // Gæt tallet: round finished
+
+  const $ = id => document.getElementById(id);
+  const leversEl=$("levers"), slotsEl=$("slots"), svg=$("runSvg"),
+        liveNum=$("liveNum"), promptEl=$("prompt"), answersEl=$("answers"),
+        barEl=$("bar"), toast=$("toast");
+
+  const bitsCount = ()=>bits;
+  const maxVal = ()=> (1<<bitsCount())-1;
+  // place value for lever at index i (index 0 is highest)
+  const place = i => 1 << (bitsCount()-1-i);
+
+  function currentValue(){
+    return bitsState.reduce((s,b,i)=> s + (b?place(i):0), 0);
+  }
+
+  // ---------- build a new round ----------
+  function newRound(keepTarget){
+    locked=false;
+    bitsState = Array(bitsCount()).fill(0);
+    if(!keepTarget){
+      // avoid 0 so there's always something to do
+      target = 1 + Math.floor(Math.random()*maxVal());
+    }
+    if(mode==="read"){
+      // bits are shown set to target; kid reads value
+      for(let i=0;i<bitsCount();i++) bitsState[i] = (target>>(bitsCount()-1-i))&1;
+    }
+    if(mode==="count"){
+      // start counting from 0; levers mirror the counter
+      countVal = keepTarget ? countVal : 0;
+      setBitsTo(countVal);
+    }
+    if(mode==="guess"){
+      // secret number to find; full range still alive
+      secret = 1 + Math.floor(Math.random()*maxVal());
+      gLo = 0; gHi = maxVal(); guessOver=false; lastGuess=null;
+      bitsState = Array(bitsCount()).fill(0);
+    }
+    render();
+  }
+  function setBitsTo(v){
+    for(let i=0;i<bitsCount();i++) bitsState[i] = (v>>(bitsCount()-1-i))&1;
+  }
+
+  // ---------- render everything ----------
+  function render(){
+    buildLevers();
+    $("previewToggle").style.display = (mode==="guess") ? "none" : "flex";
+    buildSlots();
+    buildRun();
+    buildPrompt();
+    buildAnswers();
+    buildBar();
+    updateLive();
+  }
+
+  function buildLevers(){
+    leversEl.innerHTML="";
+    for(let i=0;i<bitsCount();i++){
+      const wrap=document.createElement("div"); wrap.className="bit";
+      const b=document.createElement("button");
+      b.className="lever"+(bitsState[i]?" on":"");
+      b.innerHTML=`<span class="pow">${place(i)}</span><span class="val">${bitsState[i]?1:0}</span>`;
+      if(mode==="set"){
+        b.onclick=()=>{ if(locked)return; bitsState[i]^=1; render(); };
+      }else{
+        b.disabled=true; b.style.cursor="default";
+      }
+      wrap.appendChild(b);
+      leversEl.appendChild(wrap);
+    }
+  }
+
+  function buildSlots(){
+    slotsEl.innerHTML="";
+    slotsEl.classList.toggle("dense", bitsCount()>=5);
+    slotsEl.classList.toggle("readmode", mode==="read");
+    slotsEl.classList.toggle("guessmode", mode==="guess");
+    const v=currentValue();
+    for(let n=0;n<=maxVal();n++){
+      const s=document.createElement("div");
+      s.className="slot";
+      if(mode!=="guess" && n===v) s.classList.add("lit");
+      if(mode==="set" && n===target) s.classList.add("goal");
+      if(mode==="guess"){
+        // dim everything outside the surviving range
+        if(n<gLo || n>gHi) s.classList.add("dead");
+        if(n===lastGuess) s.classList.add(guessOver?"lit":"miss");
+        if(guessOver && n===secret) s.classList.add("lit");
+        if(!guessOver && n>=gLo && n<=gHi){
+          s.classList.add("pick");
+          s.onclick=()=>guessSlot(n);
+        }
+      }
+      s.setAttribute("data-n", n);
+      slotsEl.appendChild(s);
+    }
+  }
+
+  // marble run = the COMPLETE binary decision tree, always drawn in full.
+  // Every fork shows both branches. The ball starts at the top spanning
+  // [0..max]; at depth i, bit i (MSB first) halves the range: 0 -> lower
+  // half (left), 1 -> upper half (right). Leaves line up 1:1 with the slots.
+  // "Preview" highlights the path the current levers take (and the marble).
+  function buildRun(){
+    const n=bitsCount();
+    const W=1000, H=26+n*40+16;
+    svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+    const topY=16, rowH=40;
+    const cx=(lo,hi)=> ((lo+hi+1)/2) / (maxVal()+1) * W;
+
+    // which branch the levers take at each depth (for preview + marble)
+    const takenBit = i => bitsState[i];
+
+    let edges="", nodes="", labels="";
+    // BFS over the whole tree, tracking which nodes lie on the taken path
+    // level 0: one node covering the full range, on-path = true
+    let level=[{lo:0, hi:maxVal(), x:cx(0,maxVal()), onPath:true}];
+    const pathPts=[[level[0].x, topY]];
+
+    for(let depth=0; depth<n; depth++){
+      const y=topY+depth*rowH;
+      const childY=topY+(depth+1)*rowH;
+      const next=[];
+      // place-value label once per depth, near the leftmost node
+      labels+=`<text class="forklabel" x="6" y="${y+4}" text-anchor="start">${place(depth)}</text>`;
+
+      for(const node of level){
+        const mid=(node.lo+node.hi+1)/2;
+        const lo={lo:node.lo, hi:mid-1, x:cx(node.lo,mid-1)};
+        const hi={lo:mid,      hi:node.hi, x:cx(mid,node.hi)};
+
+        // is this node on the previewed path, and which way does it go?
+        const goRight = takenBit(depth)===1;
+        const loOn = preview && node.onPath && !goRight;
+        const hiOn = preview && node.onPath &&  goRight;
+        const loHint = hintBit===depth && node.onPath && wantedBit(depth)===0;
+        const hiHint = hintBit===depth && node.onPath && wantedBit(depth)===1;
+
+        // guess mode: a branch is "alive" if its range overlaps [gLo,gHi]
+        const guess = (mode==="guess");
+        const loAlive = guess && lo.hi>=gLo && lo.lo<=gHi;
+        const hiAlive = guess && hi.hi>=gLo && hi.lo<=gHi;
+        const loDead  = guess && !loAlive;
+        const hiDead  = guess && !hiAlive;
+
+        const loCls=`edge${loOn?" taken":""}${loHint?" hintpath":""}${loAlive?" alive":""}${loDead?" dead":""}`;
+        const hiCls=`edge${hiOn?" taken":""}${hiHint?" hintpath":""}${hiAlive?" alive":""}${hiDead?" dead":""}`;
+        edges+=`<path class="${loCls}" d="M ${node.x} ${y} Q ${node.x} ${y+rowH*0.5}, ${lo.x} ${childY}"/>`;
+        edges+=`<path class="${hiCls}" d="M ${node.x} ${y} Q ${node.x} ${y+rowH*0.5}, ${hi.x} ${childY}"/>`;
+        nodes+=`<circle class="node${preview&&node.onPath?" onpath":""}" cx="${node.x}" cy="${y}" r="4"/>`;
+
+        lo.onPath = preview && node.onPath && !goRight;
+        hi.onPath = preview && node.onPath &&  goRight;
+        next.push(lo, hi);
+      }
+      // record the on-path node at the next level for the marble
+      const onNext = next.find(c=>c.onPath);
+      if(onNext) pathPts.push([onNext.x, childY]);
+      level=next;
+    }
+    // leaf nodes (one per slot)
+    const leafY=topY+n*rowH;
+    for(const leaf of level){
+      nodes+=`<circle class="node${preview&&leaf.onPath?" onpath":""}" cx="${leaf.x}" cy="${leafY}" r="4"/>`;
+    }
+
+    // marble: only shown when preview is on; parks at the landing leaf
+    let marble="";
+    if(preview && mode!=="guess"){
+      const end=pathPts[pathPts.length-1];
+      const start=pathPts[0];
+      marble=`<circle class="marble" cx="${start[0]}" cy="${start[1]}" r="9" transform="translate(${end[0]-start[0]},${end[1]-start[1]})"/>`;
+    }
+
+    svg.innerHTML=edges+nodes+labels+marble;
+    lastPath=pathPts;
+    if(preview && mode!=="guess") animateMarble();
+  }
+  function wantedBit(i){ return (target>>(bitsCount()-1-i))&1; }
+  let lastPath=[];
+
+  // drop the marble down through the forks it actually takes
+  function animateMarble(){
+    const ball=svg.querySelector(".marble");
+    if(!ball||lastPath.length<2)return;
+    const o=lastPath[0];
+    const frames=lastPath.map(p=>({transform:`translate(${p[0]-o[0]}px,${p[1]-o[1]}px)`}));
+    try{
+      ball.animate(frames,{duration:90*lastPath.length,easing:"ease-in",fill:"forwards"});
+    }catch(e){/* older browsers: static landing is fine */}
+  }
+
+  function buildPrompt(){
+    if(mode==="set"){
+      promptEl.innerHTML=`<div class="label">Lav dette tal</div>
+        <div class="target">${target}</div>`;
+    }else if(mode==="read"){
+      promptEl.innerHTML=`<div class="label">Hvilket tal er det?</div>
+        <div class="target small">Tryk på det rigtige</div>`;
+    }else if(mode==="count"){
+      promptEl.innerHTML=`<div class="label">Tryk +1 og se hvad der sker</div>
+        <div class="target">${countVal}</div>`;
+    }else if(mode==="guess"){
+      let msg;
+      if(guessOver){ msg=`Tallet var ${secret}!`; }
+      else if(lastGuess===null){ msg="Gæt et tal"; }
+      else if(lastGuess<secret){ msg="Højere ↑"; }
+      else { msg="Lavere ↓"; }
+      promptEl.innerHTML=`<div class="label">Jeg tænker på et tal mellem ${gLo} og ${gHi}</div>
+        <div class="target small">${msg}</div>`;
+    }
+  }
+
+  // read mode: four answer choices
+  let answerSet=[];
+  function buildAnswers(){
+    answersEl.innerHTML="";
+    if(mode!=="read"){ answersEl.style.display="none"; return; }
+    answersEl.style.display="flex";
+    if(!answerSet.length || answerSet.indexOf(target)<0){
+      const set=new Set([target]);
+      while(set.size<4){
+        let d=target + (Math.floor(Math.random()*9)-4);
+        if(d<0||d>maxVal()||d===target) continue;
+        set.add(d);
+      }
+      answerSet=[...set].sort((a,b)=>a-b);
+    }
+    answerSet.forEach(v=>{
+      const b=document.createElement("button");
+      b.textContent=v;
+      b.onclick=()=>{
+        if(locked)return;
+        if(v===target){ win(); }
+        else { b.classList.add("wrong"); setTimeout(()=>b.classList.remove("wrong"),300);}
+      };
+      answersEl.appendChild(b);
+    });
+  }
+
+  function buildBar(){
+    barEl.innerHTML="";
+    if(mode==="set"){
+      const check=mk("Tjek","btn check",()=>{
+        if(currentValue()===target) win();
+        else nudge();
+      });
+      const hint=mk("Hjælp","btn hint",giveHint);
+      barEl.appendChild(check); barEl.appendChild(hint);
+      barEl.appendChild(mk("Nyt tal","btn ghost",()=>{answerSet=[];hintBit=-1;newRound(false);}));
+    }else if(mode==="read"){
+      barEl.appendChild(mk("Hjælp","btn hint",giveHintRead));
+      barEl.appendChild(mk("Nyt tal","btn ghost",()=>{answerSet=[];hintBit=-1;newRound(false);}));
+    }else if(mode==="count"){
+      const minus=mk("−1","btn ghost",()=>step(-1));
+      const plus=mk("+1","btn check",()=>step(1));
+      plus.classList.add("big-step");
+      barEl.appendChild(minus); barEl.appendChild(plus);
+      barEl.appendChild(mk("Nulstil","btn ghost",()=>{countVal=0;setBitsTo(0);render();}));
+    }else if(mode==="guess"){
+      barEl.appendChild(mk("Nyt spil","btn check",()=>newRound(false)));
+    }
+  }
+  function step(d){
+    countVal = (countVal + d + (maxVal()+1)) % (maxVal()+1);
+    setBitsTo(countVal);
+    render();
+  }
+  // ---------- Gæt tallet: binary search ----------
+  function guessSlot(n){
+    if(guessOver)return;
+    lastGuess=n;
+    if(n===secret){
+      guessOver=true;
+      render();
+      setTimeout(()=>winGuess(),350);
+      return;
+    }
+    // collapse the surviving range like binary search
+    if(n<secret) gLo=Math.max(gLo, n+1);
+    else         gHi=Math.min(gHi, n-1);
+    render();
+  }
+  function winGuess(){
+    locked=true;
+    confetti();
+    $("cardBig").textContent="🎯";
+    $("cardTitle").textContent=PRAISE[Math.floor(Math.random()*PRAISE.length)];
+    $("cardText").textContent=`Du fandt tallet ${secret}.`;
+    $("nextBtn").textContent="Spil igen";
+    toast.classList.add("show");
+    $("nextBtn").onclick=()=>{ toast.classList.remove("show"); newRound(false); };
+  }
+  function mk(txt,cls,fn){const b=document.createElement("button");b.className=cls;b.textContent=txt;b.onclick=fn;return b;}
+
+  function updateLive(){
+    const v=currentValue();
+    liveNum.textContent=v;
+    liveNum.classList.toggle("match", mode==="set" && v===target);
+    // hide the running number where it would give away the answer
+    const showReadout = (mode==="set" || mode==="count");
+    $("readout").style.display = showReadout ? "flex" : "none";
+  }
+
+  // ---------- hints ----------
+  let hintBit=-1;
+  function giveHint(){
+    // find a bit that's wrong vs target and flag it
+    for(let i=0;i<bitsCount();i++){
+      const want=(target>>(bitsCount()-1-i))&1;
+      if(bitsState[i]!==want){ flagHint(i); return; }
+    }
+  }
+  function giveHintRead(){
+    // highlight the highest set bit's place value as a clue
+    for(let i=0;i<bitsCount();i++) if(bitsState[i]){ flagHint(i); return; }
+  }
+  function flagHint(i){
+    hintBit=i;
+    const lev=leversEl.querySelectorAll(".lever")[i];
+    if(lev) lev.classList.add("hint");
+    buildRun();
+    setTimeout(()=>{ hintBit=-1; render(); },2200);
+  }
+
+  function nudge(){
+    // gentle wobble on the live number, no scolding
+    liveNum.animate(
+      [{transform:'translateX(0)'},{transform:'translateX(-7px)'},
+       {transform:'translateX(7px)'},{transform:'translateX(0)'}],
+      {duration:300});
+  }
+
+  // ---------- winning ----------
+  const PRAISE=["Flot!","Sådan!","Super!","Perfekt!","Dygtig!"];
+  function win(){
+    locked=true;
+    confetti();
+    $("cardBig").textContent="⭐";
+    $("cardTitle").textContent=PRAISE[Math.floor(Math.random()*PRAISE.length)];
+    $("cardText").textContent = mode==="set"
+      ? `Du lavede tallet ${target}.`
+      : `Ja! Det var ${target}.`;
+    $("nextBtn").textContent = "Videre";
+
+    toast.classList.add("show");
+    $("nextBtn").onclick=()=>{
+      toast.classList.remove("show");
+      answerSet=[]; hintBit=-1;
+      newRound(false);
+    };
+  }
+
+  function confetti(){
+    const cols=["#ff3b30","#2e9bff","#3ddc84","#ffcd2e","#b06bff"];
+    for(let i=0;i<26;i++){
+      const c=document.createElement("div");
+      c.className="confetti";
+      c.style.left=Math.random()*100+"vw";
+      c.style.background=cols[i%cols.length];
+      c.style.animationDuration=(0.9+Math.random()*0.8)+"s";
+      c.style.transform="rotate("+Math.random()*360+"deg)";
+      document.body.appendChild(c);
+      setTimeout(()=>c.remove(),1800);
+    }
+  }
+
+  // ---------- mode switch ----------
+  const MODES={modeSet:"set", modeRead:"read", modeCount:"count", modeGuess:"guess"};
+  Object.keys(MODES).forEach(id=>{
+    $(id).onclick=()=>{
+      const m=MODES[id];
+      if(mode===m)return;
+      mode=m; setActive(); answerSet=[]; hintBit=-1; newRound(false);
+    };
+  });
+  function setActive(){
+    Object.keys(MODES).forEach(id=>$(id).classList.toggle("active",mode===MODES[id]));
+  }
+
+  $("previewChk").onchange=(e)=>{ preview=e.target.checked; buildRun(); };
+
+  // ---------- level picker (manual, stays put) ----------
+  function setLevelButtons(){
+    document.querySelectorAll(".lvlbtn").forEach(b=>{
+      b.classList.toggle("active", +b.dataset.bits===bits);
+    });
+  }
+  document.querySelectorAll(".lvlbtn").forEach(b=>{
+    b.onclick=()=>{
+      const nb=+b.dataset.bits;
+      if(nb===bits)return;
+      bits=nb; setLevelButtons(); answerSet=[]; hintBit=-1; newRound(false);
+    };
+  });
+  setLevelButtons();
+
+  // go
+  newRound(false);
+})();
+
+// ---- PWA: register service worker (works when served over http/https) ----
+if("serviceWorker" in navigator){
+  window.addEventListener("load",()=>{
+    navigator.serviceWorker.register("sw.js").catch(()=>{});
+  });
+}
+
+</script>
+</body>
+</html>

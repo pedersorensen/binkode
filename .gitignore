@@ -1,0 +1,20 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Python (icon script)
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node, if ever added
+node_modules/
+
+# Local test artifacts
+*.png.bak
+shot*.png
+test*.py
