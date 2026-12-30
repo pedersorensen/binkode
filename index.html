@@ -146,6 +146,7 @@
     text-shadow:0 3px 0 var(--accent-deep);
   }
   .prompt .target.small{font-size:34px;line-height:1.5;text-shadow:none;color:var(--gold)}
+  .prompt .target.text{font-size:24px;line-height:1.3;padding:4px 16px 0}
 
   /* ---- the machine ---- */
   .machine{width:100%;max-width:720px;padding:0 14px 10px}
@@ -175,6 +176,7 @@
     box-shadow:inset 0 0 0 1px var(--edge);transition:background .15s;
   }
   .lever:disabled{cursor:default}
+  .lever.locked{opacity:.45}
   .lever .knob{
     position:absolute;top:3px;left:3px;width:34px;height:34px;border-radius:50%;
     background:#e8f1ff;color:#3a5d94;box-shadow:0 2px 4px rgba(0,0,0,.5);
@@ -413,6 +415,10 @@
   let guesses = 0;           // Gæt tallet: guesses used this round
   let cand = null;           // Gæt tallet: slot under the finger / arrow keys
   let guessOver = false;     // Gæt tallet: round finished
+  let addA = 0;              // Læg sammen: the first of the two numbers shown
+  let startBits = null;      // Ét skub: where the levers start; one may differ
+  let freeBit = -1;          // Manglende håndtag: the one lever that moves, or -1
+  let puzzle = null;         // Gåder: {text, ok(v), sol, start}
   let shownBits = null;      // lever states the marble last rolled for
   let gateBits = [];         // lever states the gates were last drawn for
   let afterRoll = null;      // verdict waiting for the marble to land; input is held meanwhile
@@ -435,6 +441,10 @@
   const bitOf = (v,i) => (v>>(bits-1-i))&1;
   const currentValue = ()=> bitsState.reduce((s,b,i)=> s + (b?place(i):0), 0);
   const setBitsTo = v => { bitsState = Array.from({length:bits},(_,i)=>bitOf(v,i)); };
+  const rand = n => Math.floor(Math.random()*n);
+  // the goal number is printed on the board (on its cup, and the sum turns
+  // green on it); the other games would give their answer away with that
+  const showGoal = ()=> mode==="set" && !!GAMES[game].goal;
   // 1..max, never 0 (so there is always something to do) and never `avoid`
   function randomNumber(avoid){
     let v;
@@ -454,11 +464,44 @@
     // Læs tallet shows the levers set to the target; the kid reads the value
     setBitsTo(mode==="read" ? target : 0);
     countVal = 0;
+    startBits=null; freeBit=-1; puzzle=null;
+    if(game==="add"){
+      addA = target>1 ? 1+rand(target-1) : 0;
+    }else if(game==="flip"){
+      setBitsTo(target ^ place(rand(bits)));
+      startBits=bitsState.slice();
+    }else if(game==="missing"){
+      freeBit=rand(bits);
+      setBitsTo(target);
+      bitsState[freeBit]=rand(2);
+    }else if(game==="puzzle"){
+      puzzle=makePuzzle();
+      target=puzzle.sol;
+      setBitsTo(puzzle.start||0);
+    }
     if(mode==="guess"){
       secret = randomNumber(secret);
       gLo=0; gHi=maxVal(); guessOver=false; lastGuess=null; guesses=0; cand=null;
     }
     render();
+  }
+
+  // Gåder: a small task, some with several right answers. `sol` is one right
+  // answer, which Hjælp steers towards
+  function makePuzzle(){
+    const max=maxVal(), k=2+rand(2), ones=["","","to","tre"][k];
+    const n=2+rand(max-3);                       // 2..max-2
+    const x=1+rand(max>>1);                      // doubling stays on the board
+    const above=odd=> n+1+((n+1)%2===odd ? 0 : 1);
+    const exact=(text,sol,start)=>({text, sol, start, ok:v=>v===sol});
+    return [
+      {text:`Lav et ulige tal større end ${n}`, sol:above(1), ok:v=>v%2===1 && v>n},
+      {text:`Lav et lige tal større end ${n}`,  sol:above(0), ok:v=>v%2===0 && v>n},
+      exact(`Lav det største tal med ${ones} 1-taller`, ((1<<k)-1)<<(bits-k)),
+      exact(`Lav det mindste tal med ${ones} 1-taller`, (1<<k)-1),
+      exact(`Gør ${x} dobbelt så stort`, 2*x, x),
+      exact(`Gør ${2*x} halvt så stort`, x, 2*x),
+    ][rand(6)];
   }
 
   // ---------- render everything ----------
@@ -488,7 +531,11 @@
         b.onclick=()=>{
           if(locked||afterRoll||mode!=="set")return;
           clearTimeout(holdTimer); holdPath=false;
-          bitsState[i]^=1; render();
+          // Ét skub: a second lever puts the first one back
+          const moved = startBits && bitsState[i]!==startBits[i];
+          if(startBits) bitsState=startBits.slice();
+          if(!moved) bitsState[i]^=1;
+          render();
         };
         wrap.append(pow,b);
         leversEl.appendChild(wrap);
@@ -499,7 +546,9 @@
       b.classList.toggle("on", !!bitsState[i]);
       b.classList.toggle("hint", hintBit===i);
       b.setAttribute("aria-pressed", bitsState[i]?"true":"false");
-      b.disabled = mode!=="set";
+      const fixed = freeBit>=0 && i!==freeBit;
+      b.disabled = mode!=="set" || fixed;
+      b.classList.toggle("locked", fixed);
       b.firstChild.textContent = bitsState[i];
     });
   }
@@ -518,7 +567,7 @@
         return n===lastGuess ? "miss" : "";
       }
       if(n===v) return "lit";
-      return (mode==="set" && n===target) ? "goal" : "";
+      return (showGoal() && n===target) ? "goal" : "";
     };
     const special=[];
     for(let n=0;n<=max;n++){
@@ -736,7 +785,8 @@
   function check(){
     if(locked || afterRoll) return;
     rollThen(()=>{
-      if(currentValue()===target){ locked=true; winTimer=setTimeout(win,350); return; }
+      const v=currentValue();
+      if(puzzle ? puzzle.ok(v) : v===target){ locked=true; winTimer=setTimeout(win,350); return; }
       // a miss: gentle wobble, no scolding
       nudge();
       holdPathBriefly();
@@ -744,9 +794,14 @@
   }
 
   function buildPrompt(){
-    if(mode==="set"){
-      promptEl.innerHTML=`<div class="label">Lav dette tal</div>
-        <div class="target">${target}</div>`;
+    if(game==="puzzle"){
+      promptEl.innerHTML=`<div class="label">Gåde</div>
+        <div class="target small text">${puzzle.text}</div>`;
+    }else if(mode==="set"){
+      const label={add:"Læg sammen og lav tallet", flip:"Flyt kun ét håndtag og lav",
+        missing:"Kun ét håndtag kan flyttes. Lav"}[game] || "Lav dette tal";
+      promptEl.innerHTML=`<div class="label">${label}</div>
+        <div class="target">${game==="add" ? `${addA} + ${target-addA}` : target}</div>`;
     }else if(mode==="read"){
       promptEl.innerHTML=`<div class="label">Hvilket tal er det?</div>
         <div class="target small">Tryk på det rigtige</div>`;
@@ -793,13 +848,14 @@
   }
 
   function buildBar(){
-    if(barEl.dataset.mode===mode) return;
-    barEl.dataset.mode=mode;
+    const key=game+" "+mode;
+    if(barEl.dataset.key===key) return;
+    barEl.dataset.key=key;
     barEl.innerHTML="";
     if(mode==="set"){
       barEl.appendChild(mk("Tjek","btn check",check));
       barEl.appendChild(mk("Hjælp","btn hint",giveHint));
-      barEl.appendChild(mk("Nyt tal","btn ghost",newRound));
+      barEl.appendChild(mk(game==="puzzle" ? "Ny gåde" : "Nyt tal","btn ghost",newRound));
     }else if(mode==="read"){
       barEl.appendChild(mk("Hjælp","btn hint",giveHintRead));
       barEl.appendChild(mk("Nyt tal","btn ghost",newRound));
@@ -890,7 +946,7 @@
       .map((b,i)=>`<span class="term${b?" on":""}" style="min-width:${String(place(i)).length}ch">${b?place(i):0}</span>`)
       .join(`<span class="op">+</span>`);
     liveNum.textContent=v;
-    const match = mode==="set" && v===target;
+    const match = showGoal() && v===target;
     // one pulse at the moment the sum hits the target
     if(match && !liveNum.classList.contains("match")){
       liveNum.animate([1,1.3,1].map(s=>({transform:`scale(${s})`})),{duration:320,easing:"ease-out"});
@@ -927,7 +983,11 @@
   // ---------- winning ----------
   const PRAISE=["Flot!","Sådan!","Super!","Perfekt!","Dygtig!"];
   function win(){
-    showCard("⭐", mode==="set" ? `Du lavede tallet ${target}.` : `Ja! Det var ${target}.`, "Videre");
+    const text={
+      add:`${addA} + ${target-addA} = ${target}.`,
+      puzzle:`Du løste gåden med ${currentValue()}.`,
+    }[game] || (mode==="set" ? `Du lavede tallet ${target}.` : `Ja! Det var ${target}.`);
+    showCard("⭐", text, "Videre");
   }
   // the card takes over: the game behind it can't be reached until Next
   function showCard(big,text,next){
@@ -963,12 +1023,17 @@
   // ---------- game menu ----------
   // every game runs on one of the board behaviours (`board` becomes `mode`)
   const GAMES={
-    set:  {board:"set",   name:"Sæt tallet", desc:"Lav tallet med håndtagene"},
+    set:    {board:"set", goal:true, name:"Sæt tallet", desc:"Lav tallet med håndtagene"},
+    add:    {board:"set",            name:"Læg sammen", desc:"Regn ud og lav summen"},
+    flip:   {board:"set", goal:true, name:"Ét skub", desc:"Flyt kun ét håndtag"},
+    missing:{board:"set", goal:true, name:"Låste håndtag", desc:"Kun ét kan flyttes"},
+    puzzle: {board:"set",            name:"Gåder", desc:"Små opgaver at tænke over"},
     read: {board:"read",  name:"Læs tallet", desc:"Hvilket tal viser håndtagene?"},
     count:{board:"count", name:"Tæl op",     desc:"Se hvad +1 gør"},
     guess:{board:"guess", name:"Gæt tallet", desc:"Find tallet på få gæt"},
   };
-  const MENU=[["Lav tal",["set"]], ["Læs tal",["read"]], ["Leg",["count","guess"]]];
+  const MENU=[["Lav tal",["set","add","flip","missing","puzzle"]], ["Læs tal",["read"]],
+    ["Leg",["count","guess"]]];
   const menu=$("menu"), gameBtn=$("gameBtn");
   for(const [title,ids] of MENU){
     const h=el("h3",""); h.textContent=title;
