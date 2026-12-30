@@ -147,6 +147,7 @@
   }
   .prompt .target.small{font-size:34px;line-height:1.5;text-shadow:none;color:var(--gold)}
   .prompt .target.text{font-size:24px;line-height:1.3;padding:4px 16px 0}
+  .nowrap{white-space:nowrap}
 
   /* ---- the machine ---- */
   .machine{width:100%;max-width:720px;padding:0 14px 10px}
@@ -423,9 +424,13 @@
   let guesses = 0;           // Gæt tallet: guesses used this round
   let cand = null;           // Gæt tallet: slot under the finger / arrow keys
   let guessOver = false;     // Gæt tallet: round finished
+  let picking = false;       // Gæt tallet: a player is choosing the secret
+  let duoSetter = 2;         // To spillere: the player who makes the number
+  let streak = 0;            // rounds in a row won without a wrong answer or a hint
+  let missed = false;        // this round had a wrong answer or a hint
   let addA = 0;              // Læg sammen: the first of the two numbers shown
   let startBits = null;      // Ét skub: where the levers start; one may differ
-  let freeBit = -1;          // Manglende håndtag: the one lever that moves, or -1
+  let freeBit = -1;          // Låste håndtag: the one lever that moves, or -1
   let puzzle = null;         // Gåder: {text, ok(v), sol, start}
   let shownBits = null;      // lever states the marble last rolled for
   let gateBits = [];         // lever states the gates were last drawn for
@@ -473,8 +478,10 @@
     // Læs tallet shows the levers set to the target; the kid reads the value
     setBitsTo(mode==="read" ? target : 0);
     countVal = 0;
-    startBits=null; freeBit=-1; puzzle=null; picked=null;
-    if(game==="compare"){
+    startBits=null; freeBit=-1; puzzle=null; picked=null; picking=false; missed=false;
+    if(game==="duo"){
+      duoSetter=3-duoSetter;
+    }else if(game==="compare"){
       pair=[target, randomNumber(target)];
       target=Math.max(...pair);
     }else if(game==="code"){
@@ -525,7 +532,8 @@
   // Gåder: a small task, some with several right answers. `sol` is one right
   // answer, which Hjælp steers towards
   function makePuzzle(){
-    const max=maxVal(), k=2+rand(2), ones=["","","to","tre"][k];
+    const max=maxVal(), k=2+rand(2);
+    const ones=`${["","","to","tre"][k]} <span class="nowrap">1-taller</span>`;
     const n=2+rand(max-3);                       // 2..max-2
     const x=1+rand(max>>1);                      // doubling stays on the board
     const above=odd=> n+1+((n+1)%2===odd ? 0 : 1);
@@ -533,8 +541,8 @@
     return [
       {text:`Lav et ulige tal større end ${n}`, sol:above(1), ok:v=>v%2===1 && v>n},
       {text:`Lav et lige tal større end ${n}`,  sol:above(0), ok:v=>v%2===0 && v>n},
-      exact(`Lav det største tal med ${ones} 1-taller`, ((1<<k)-1)<<(bits-k)),
-      exact(`Lav det mindste tal med ${ones} 1-taller`, (1<<k)-1),
+      exact(`Lav det største tal med ${ones}`, ((1<<k)-1)<<(bits-k)),
+      exact(`Lav det mindste tal med ${ones}`, (1<<k)-1),
       exact(`Gør ${x} dobbelt så stort`, 2*x, x),
       exact(`Gør ${2*x} halvt så stort`, x, 2*x),
     ][rand(6)];
@@ -546,13 +554,19 @@
   function render(){
     buildLevers();
     $("previewToggle").style.visibility = (mode==="guess") ? "hidden" : "visible";
-    $("tally").textContent = (mode==="guess") ? "Gæt: "+guesses : "";
+    updateTally();
     buildSlots();
     buildRun();
     buildPrompt();
     buildAnswers();
     buildBar();
     updateLive();
+  }
+
+  // board header, left: the guesses used, or the winning streak
+  function updateTally(){
+    $("tally").textContent = mode==="guess" ? "Gæt: "+guesses
+      : (streak && game!=="duo") ? `⭐ ${streak} i træk` : "";
   }
 
   function buildLevers(){
@@ -783,6 +797,12 @@
     afterRoll=null;
     if(verdict) verdict();
   }
+  // a wrong answer ends the streak
+  function miss(){
+    missed=true; streak=0;
+    updateTally();
+    holdPathBriefly();
+  }
   // a miss leaves the path up for a moment, also when the preview is off
   function holdPathBriefly(){
     holdPath=true;
@@ -828,7 +848,7 @@
       if(puzzle ? puzzle.ok(v) : v===target){ locked=true; winTimer=setTimeout(win,350); return; }
       // a miss: gentle wobble, no scolding
       nudge();
-      holdPathBriefly();
+      miss();
     });
   }
 
@@ -836,6 +856,12 @@
     if(game==="puzzle"){
       promptEl.innerHTML=`<div class="label">Gåde</div>
         <div class="target small text">${puzzle.text}</div>`;
+    }else if(game==="duo"){
+      promptEl.innerHTML= mode==="set"
+        ? `<div class="label">Spiller ${duoSetter}: lav et hemmeligt tal</div>
+           <div class="target small text">Tryk Klar, når du er færdig</div>`
+        : `<div class="label">Spiller ${3-duoSetter}: hvilket tal er det?</div>
+           <div class="target small">Tryk på det rigtige</div>`;
     }else if(mode==="set"){
       const label={add:"Læg sammen og lav tallet", flip:"Flyt kun ét håndtag og lav",
         missing:"Kun ét håndtag kan flyttes. Lav"}[game] || "Lav dette tal";
@@ -855,10 +881,11 @@
     }else if(mode==="count"){
       // no big number here — the readout below the board is the value,
       // so we don't show it twice
-      promptEl.innerHTML=`<div class="label">Tryk +1 og se hvad der sker</div>`;
+      promptEl.innerHTML=`<div class="label">Tryk +1 eller +2 og se hvad der sker</div>`;
     }else if(mode==="guess"){
       let label=`Jeg tænker på et tal mellem ${gLo} og ${gHi}`, msg;
-      if(guessOver){ label="Du fandt det!"; msg=`Tallet var ${secret}!`; }
+      if(picking){ label="Vælg et hemmeligt tal. Den anden kigger væk!"; msg=cand ?? "Tryk på et tal"; }
+      else if(guessOver){ label="Du fandt det!"; msg=`Tallet var ${secret}!`; }
       else if(cand!==null){ msg=`${cand}?`; }
       else if(lastGuess===null){ msg="Gæt et tal"; }
       else if(lastGuess<secret){ msg="Højere ↑"; }
@@ -893,7 +920,7 @@
         rollThen(()=>{
           if(v!==target){
             b.classList.add("wrong"); setTimeout(()=>b.classList.remove("wrong"),300);
-            holdPathBriefly();
+            miss();
             return;
           }
           locked=true;
@@ -919,7 +946,10 @@
     if(barEl.dataset.key===key) return;
     barEl.dataset.key=key;
     barEl.innerHTML="";
-    if(mode==="set"){
+    if(game==="duo"){
+      if(mode==="set") barEl.appendChild(mk("Klar","btn check",duoReady));
+      else barEl.appendChild(mk("Hjælp","btn hint",giveHintRead));
+    }else if(mode==="set"){
       barEl.appendChild(mk("Tjek","btn check",check));
       barEl.appendChild(mk("Hjælp","btn hint",giveHint));
       barEl.appendChild(mk(game==="puzzle" ? "Ny gåde" : "Nyt tal","btn ghost",newRound));
@@ -931,10 +961,21 @@
     }else if(mode==="count"){
       barEl.appendChild(mk("−1","btn ghost",()=>step(-1)));
       barEl.appendChild(mk("+1","btn check",()=>step(1)));
+      barEl.appendChild(mk("+2","btn check",()=>step(2)));
       barEl.appendChild(mk("Nulstil","btn ghost",()=>step(-countVal)));
     }else if(mode==="guess"){
       barEl.appendChild(mk("Nyt spil","btn check",newRound));
+      // two players: one picks the secret for the other
+      barEl.appendChild(mk("Vælg selv","btn ghost",()=>{ newRound(); picking=true; render(); }));
     }
+  }
+  // To spillere: the number on the levers becomes the question
+  function duoReady(){
+    clearTimeout(hintTimer); clearTimeout(holdTimer);
+    hintBit=-1; holdPath=false; shownBits=null;
+    target=currentValue();
+    mode="read";
+    render();
   }
   function mk(txt,cls,fn){
     const b=el("button",cls); b.type="button"; b.textContent=txt; b.onclick=()=>fn(); return b;
@@ -984,6 +1025,7 @@
   // a guess drops a marble down the candidate's path; the answer comes once
   // it has landed
   function guessSlot(n){
+    if(picking){ secret=n; picking=false; cand=null; render(); return; }
     cand=n;
     rollThen(()=>judgeGuess(n));
   }
@@ -1031,10 +1073,12 @@
   }
   function giveHintRead(){
     // highlight the highest set bit's place value as a clue
-    flagHint(bitsState.indexOf(1));
+    const i=bitsState.indexOf(1);
+    if(i>=0) flagHint(i);
   }
   function flagHint(i){
     if(afterRoll) return;
+    missed=true;
     hintBit=i;
     clearTimeout(hintTimer);
     render();
@@ -1052,6 +1096,7 @@
   // ---------- winning ----------
   const PRAISE=["Flot!","Sådan!","Super!","Perfekt!","Dygtig!"];
   function win(){
+    if(!missed) streak++;
     const text={
       add:`${addA} + ${target-addA} = ${target}.`,
       puzzle:`Du løste gåden med ${currentValue()}.`,
@@ -1104,9 +1149,10 @@
     code:   {board:"read",    name:"Hemmelig kode", desc:"Find ordet, bogstav for bogstav"},
     count:{board:"count", name:"Tæl op",     desc:"Se hvad +1 gør"},
     guess:{board:"guess", name:"Gæt tallet", desc:"Find tallet på få gæt"},
+    duo:  {board:"set",   name:"To spillere", desc:"Lav et tal til din ven"},
   };
   const MENU=[["Lav tal",["set","add","flip","missing","puzzle"]], ["Læs tal",["read","compare","code"]],
-    ["Leg",["count","guess"]]];
+    ["Leg",["count","guess","duo"]]];
   const menu=$("menu"), gameBtn=$("gameBtn");
   for(const [title,ids] of MENU){
     const h=el("h3",""); h.textContent=title;
@@ -1121,6 +1167,7 @@
   }
   function pickGame(id){
     game=id;
+    streak=0; duoSetter=2;
     $("gameName").textContent=GAMES[id].name;
     // the alphabet needs 5 levers
     if(game==="code" && bits<5) bits=5;

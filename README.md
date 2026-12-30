@@ -41,5 +41,5 @@ reverse proxy on a home server with TLS), open the URL, then "Add to Home
 Screen" (iOS Safari) or "Install app" (Android Chrome).
 
 ## Ideas not yet built (see CLAUDE.md for the full list)
-Beskeder (8-bit letters spelling words), a timed "race the marble" mode,
-picture/color targets for pre-readers, and optional sound with a mute toggle.
+Spelling a word with the levers, a timed "race the marble" mode, picture/color
+targets for pre-readers, and optional sound with a mute toggle.

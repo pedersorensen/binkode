@@ -42,10 +42,12 @@ turns: left for 0, right for 1. The readout under the board adds the place
 values up (`8 + 0 + 2 + 1 = 11`).
 
 ## Code structure (all inside the IIFE in index.html)
-State (top of script): `bits` (4/5/6, manual, never auto-advances), `mode`,
-`target`, `bitsState[]` (index 0 = MSB), `preview`, `hintBit`, plus per-mode
+State (top of script): `bits` (4/5/6, manual, never auto-advances), `game`
+(the game picked in the menu), `mode` (the board behaviour that game runs on),
+`target`, `bitsState[]` (index 0 = MSB), `preview`, `hintBit`, plus per-game
 state (`countVal`, `secret`, `gLo`/`gHi`, `lastGuess`, `guesses`, `cand`,
-`guessOver`).
+`guessOver`, `picking`, `addA`, `startBits`, `freeBit`, `puzzle`, `pair`,
+`picked`, `word`/`wordPos`, `duoSetter`) and the streak (`streak`, `missed`).
 
 Render pipeline — `render()` calls, in order:
 - `buildLevers()` — the bit switches. Interactive only in `set` mode.
@@ -71,18 +73,55 @@ lined up with the SVG.
 Helpers: `maxVal()`, `place(i)`, `bitOf(v,i)`, `currentValue()`,
 `setBitsTo(v)`, `randomNumber(avoid)`.
 
-## Modes (the `mode` variable; switch buttons map in `MODES`)
-- **set** ("Sæt tallet") — number shown; child flips levers; *Tjek* / *Hjælp*.
-- **read** ("Læs tallet") — levers preset to target; 4 answer choices. The lit
-  slot's number is **hidden** on purpose (reading the value is the question).
-- **count** ("Tæl op") — read-only levers; +1 / −1 / Nulstil drive `countVal`;
-  shows the carry cascade. The sum readout is visible here.
-- **guess** ("Gæt tallet") — binary search: app picks `secret`, child picks a
-  slot, gets Højere/Lavere, surviving range `[gLo,gHi]` collapses and the dead
-  half of the tree dims. The slot row is one control: press and slide to move
-  the candidate (`cand`), let go to guess; arrow keys and Enter do the same.
-  The win card counts the guesses and compares them with `bits`, the number
-  that halving always achieves. The only marble here is the one a guess drops.
+## Games and board behaviours
+The pill under the header opens the game menu. `GAMES` lists every game with
+the board behaviour it runs on (`board`, which `newRound()` copies to `mode`);
+`MENU` groups them. Code that is about how the board works tests `mode`; code
+that is about one game's rules tests `game`.
+
+Board behaviours (`mode`):
+- **set** — the child flips levers; *Tjek* / *Hjælp*.
+- **read** — levers preset to the target; 4 answer choices. The lit slot's
+  number is **hidden** on purpose (reading the value is the question).
+- **compare** — two answer buttons, each a row of binary digits. The board is
+  empty until one is tapped; that number goes on the levers and its marble
+  drops.
+- **count** — read-only levers; −1 / +1 / +2 / Nulstil drive `countVal`; shows
+  the carry cascade. The sum readout is visible here.
+- **guess** — binary search: app picks `secret`, child picks a slot, gets
+  Højere/Lavere, surviving range `[gLo,gHi]` collapses and the dead half of
+  the tree dims. The slot row is one control: press and slide to move the
+  candidate (`cand`), let go to guess; arrow keys and Enter do the same. The
+  win card counts the guesses and compares them with `bits`, the number that
+  halving always achieves. The only marble here is the one a guess drops.
+
+Games (`game`):
+- **set** "Sæt tallet" (set) — the number is shown; make it.
+- **add** "Læg sammen" (set) — the prompt is a sum (`addA` + the rest).
+- **flip** "Ét skub" (set) — the levers start one flip from the target
+  (`startBits`); flipping a second lever puts the first one back.
+- **missing** "Låste håndtag" (set) — only lever `freeBit` moves.
+- **puzzle** "Gåder" (set) — `makePuzzle()` returns `{text, ok(v), sol,
+  start}`. `ok` judges the answer, since several may be right; `sol` is one
+  right answer and becomes `target`, which is what *Hjælp* steers towards.
+- **read** "Læs tallet" (read).
+- **compare** "Hvilket er størst?" (compare) — `pair`, `picked`.
+- **code** "Hemmelig kode" (read) — a word from `WORDS`, one letter per
+  question; a letter is its place in `ABC` (A = 1 … Å = 29). Needs 5 levers:
+  picking the game raises `bits` from 4 and disables the 4 button.
+- **count** "Tæl op" (count).
+- **guess** "Gæt tallet" (guess) — *Vælg selv* sets `picking`: the next slot
+  picked becomes the secret, for a second player to find.
+- **duo** "To spillere" (set, then read) — one player makes a number and
+  presses *Klar* (`duoReady()`), the other reads it; `duoSetter` swaps each
+  round.
+
+Only games with `goal: true` in `GAMES` mark the target on the board (gold cup,
+green sum). The others would give their answer away.
+
+**Streak.** The board header counts rounds won in a row without a wrong answer
+(`streak`). A wrong answer resets it; a round with a hint does not count. It
+restarts when another game is picked and is not stored.
 
 **The marble drops before the verdict.** *Tjek* in set mode, an answer in read
 mode and a guess in guess mode all go through `rollThen(verdict)`: the marble
@@ -111,14 +150,14 @@ sunken parts and hairlines, `--dim` quiet text on the board, `--on` green
 is the brightest thing on it.
 
 ## Good next features (discussed, not yet built)
-- **Beskeder** (messages): 8-bit letters, spell a short Danish word — gives
-  binary a real-world purpose (text encoding). Highest-value next mode.
+- **Skriv selv**: the reverse of Hemmelig kode — the child sets the levers to
+  spell a word or their own name.
 - **Kapløb**: marble auto-drops a level per second; set each lever in time.
 - **Farvekode**: map values to colors/pictures so a pre-reader can play.
 - Optional sound (soft click on lever, chime on win) with a mute toggle.
 
 ## Testing
 There's no test framework. Quick smoke test with Playwright if available:
-load the page, click each of the four mode buttons, assert no `pageerror`.
+load the page, open the menu and pick each game, assert no `pageerror`.
 Manually verify the marble lands in the slot equal to the binary value (this
 was unit-checked once for all values at 4/5/6 bits and held).
