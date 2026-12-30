@@ -28,14 +28,14 @@
     --shadow:rgba(8,18,34,.45);
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;height:100%}
+  html,body{margin:0}
   body{
     font-family:"Baloo 2","Quicksand","Nunito","Segoe UI Rounded",ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif;
     background:
       radial-gradient(circle at 30% 0%, #1a2f4d 0%, var(--bg) 60%),
       var(--bg);
     color:var(--panel);
-    min-height:100%;
+    min-height:100vh;min-height:100dvh;
     display:flex;flex-direction:column;align-items:center;
     overflow-x:hidden;
     user-select:none;
@@ -333,6 +333,8 @@
   // ---------- build a new round ----------
   function newRound(keepTarget){
     locked=false;
+    clearTimeout(winTimer);
+    clearTimeout(hintTimer); hintBit=-1;
     bitsState = Array(bitsCount()).fill(0);
     if(!keepTarget){
       // avoid 0 so there's always something to do
@@ -376,7 +378,7 @@
     for(let i=0;i<bitsCount();i++){
       const wrap=document.createElement("div"); wrap.className="bit";
       const b=document.createElement("button");
-      b.className="lever"+(bitsState[i]?" on":"");
+      b.className="lever"+(bitsState[i]?" on":"")+(hintBit===i?" hint":"");
       b.innerHTML=`<span class="pow">${place(i)}</span><span class="val">${bitsState[i]?1:0}</span>`;
       if(mode==="set"){
         b.onclick=()=>{ if(locked)return; bitsState[i]^=1; render(); };
@@ -442,7 +444,7 @@
     let edges="", nodes="", labels="";
     // BFS over the whole tree, tracking which nodes lie on the taken path
     // level 0: one node covering the full range, on-path = true
-    let level=[{lo:0, hi:maxVal(), x:cx(0,maxVal()), onPath:true}];
+    let level=[{lo:0, hi:maxVal(), x:cx(0,maxVal()), onPath:mode!=="guess"}];
     const pathPts=[[level[0].x, topY]];
 
     for(let depth=0; depth<n; depth++){
@@ -605,7 +607,7 @@
     if(n===secret){
       guessOver=true;
       render();
-      setTimeout(()=>winGuess(),350);
+      winTimer=setTimeout(()=>winGuess(n),350);
       return;
     }
     // collapse the surviving range like binary search
@@ -613,12 +615,13 @@
     else         gHi=Math.min(gHi, n-1);
     render();
   }
-  function winGuess(){
+  let winTimer;
+  function winGuess(found){
     locked=true;
     confetti();
     $("cardBig").textContent="🎯";
     $("cardTitle").textContent=PRAISE[Math.floor(Math.random()*PRAISE.length)];
-    $("cardText").textContent=`Du fandt tallet ${secret}.`;
+    $("cardText").textContent=`Du fandt tallet ${found}.`;
     $("nextBtn").textContent="Spil igen";
     toast.classList.add("show");
     $("nextBtn").onclick=()=>{ toast.classList.remove("show"); newRound(false); };
@@ -635,7 +638,7 @@
   }
 
   // ---------- hints ----------
-  let hintBit=-1;
+  let hintBit=-1, hintTimer;
   function giveHint(){
     // find a bit that's wrong vs target and flag it
     for(let i=0;i<bitsCount();i++){
@@ -649,10 +652,9 @@
   }
   function flagHint(i){
     hintBit=i;
-    const lev=leversEl.querySelectorAll(".lever")[i];
-    if(lev) lev.classList.add("hint");
-    buildRun();
-    setTimeout(()=>{ hintBit=-1; render(); },2200);
+    clearTimeout(hintTimer);
+    render();
+    hintTimer=setTimeout(()=>{ hintBit=-1; render(); },2200);
   }
 
   function nudge(){
