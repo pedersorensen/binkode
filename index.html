@@ -283,6 +283,12 @@
   }
   .answers button:active{transform:translateY(3px);box-shadow:0 2px 0 #aab8d0}
   .answers button.wrong{background:#ffd1ce;animation:shake .3s}
+  .answers button small{margin-left:6px;font-size:14px;color:#5f7697}
+  .answers .pips{display:flex;gap:3px;padding:12px}
+  .pip{width:20px;height:20px;border-radius:50%;background:#d3deee;color:#3a5d94;
+    font-size:14px;line-height:20px;text-align:center}
+  .pip.on{background:#1487d6;color:#fff}
+  .seg button:disabled{opacity:.35;cursor:default}
   @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 
   /* action bar */
@@ -401,13 +407,15 @@
   // ---- the player picks how many binary digits to practice; it stays put ----
   let bits = 4;              // 4 -> 0..15, 5 -> 0..31, 6 -> 0..63
   let game = "set";          // the game picked in the menu: a key of GAMES
-  let mode = "set";          // how the board behaves in it: "set" | "read" | "count" | "guess"
+  let mode = "set";          // how the board behaves in it: "set" | "read" | "compare" | "count" | "guess"
   let target = 0;            // the goal number
   let bitsState = [];        // current lever states (0/1), index 0 = MSB
   let locked = false;        // while the win card is up
   let preview = true;        // show the marble's path through the tree
   let hintBit = -1;          // lever being pointed out by Hjælp, or -1
-  let answerSet = [];        // Læs tallet: the four choices
+  let pair = [];             // Hvilket er størst?: the two numbers
+  let picked = null;         // Hvilket er størst?: the one tapped last
+  let word = "", wordPos = 0;   // Hemmelig kode: the word and the letter being read
   let countVal = 0;          // Tæl op: current counter value
   let secret = 0;            // Gæt tallet: the hidden number
   let gLo = 0, gHi = 0;      // Gæt tallet: surviving search range
@@ -458,14 +466,23 @@
     locked=false;
     clearTimeout(winTimer); clearTimeout(hintTimer); clearTimeout(holdTimer);
     afterRoll=null; holdPath=false;
-    hintBit=-1; answerSet=[]; shownBits=null;
+    hintBit=-1; shownBits=null;
+    answersEl.innerHTML="";
     mode = GAMES[game].board;
     target = randomNumber(target);
     // Læs tallet shows the levers set to the target; the kid reads the value
     setBitsTo(mode==="read" ? target : 0);
     countVal = 0;
-    startBits=null; freeBit=-1; puzzle=null;
-    if(game==="add"){
+    startBits=null; freeBit=-1; puzzle=null; picked=null;
+    if(game==="compare"){
+      pair=[target, randomNumber(target)];
+      target=Math.max(...pair);
+    }else if(game==="code"){
+      let w;
+      do w=WORDS[rand(WORDS.length)]; while(w===word);
+      word=w; wordPos=0;
+      setLetter();
+    }else if(game==="add"){
       addA = target>1 ? 1+rand(target-1) : 0;
     }else if(game==="flip"){
       setBitsTo(target ^ place(rand(bits)));
@@ -484,6 +501,25 @@
       gLo=0; gHi=maxVal(); guessOver=false; lastGuess=null; guesses=0; cand=null;
     }
     render();
+  }
+
+  // Hemmelig kode: a letter is its place in the alphabet, A = 1 … Å = 29,
+  // which takes 5 levers
+  const ABC="ABCDEFGHIJKLMNOPQRSTUVWXYZÆØÅ";
+  const WORDS=["KAT","HUND","SOL","BIL","IS","KO","MUS","BOG","HEST","FISK","ÆBLE","BÅD",
+    "SØ","ABE","LØVE","KAGE","MÅNE","BOLD","HUS","TOG","FUGL","ØRE","GRIS","NAT"];
+  function setLetter(){
+    target=ABC.indexOf(word[wordPos])+1;
+    setBitsTo(target);
+    answersEl.innerHTML="";
+    shownBits=null;
+  }
+  function nextLetter(){
+    const hadFocus=answersEl.contains(document.activeElement);
+    locked=false;
+    setLetter();
+    render();
+    if(hadFocus) answersEl.firstChild.focus();
   }
 
   // Gåder: a small task, some with several right answers. `sol` is one right
@@ -541,7 +577,7 @@
         leversEl.appendChild(wrap);
       }
     }
-    leversEl.classList.toggle("idle", mode==="guess");
+    leversEl.classList.toggle("idle", mode==="guess" || (mode==="compare" && picked===null));
     leversEl.querySelectorAll(".lever").forEach((b,i)=>{
       b.classList.toggle("on", !!bitsState[i]);
       b.classList.toggle("hint", hintBit===i);
@@ -566,6 +602,7 @@
         if(n===cand) return "cand";
         return n===lastGuess ? "miss" : "";
       }
+      if(mode==="compare" && picked===null) return "";
       if(n===v) return "lit";
       return (showGoal() && n===target) ? "goal" : "";
     };
@@ -636,7 +673,9 @@
     const radius=depth=> Math.min(4, Math.max(1.5, W/(1<<depth)*0.3));
 
     // a verdict roll shows the path even when the preview is off
-    const pathVal = guess ? cand : ((preview || afterRoll || holdPath) ? currentValue() : null);
+    const pathVal = guess ? cand
+      : (mode==="compare" && picked===null) ? null
+      : (preview || afterRoll || holdPath) ? currentValue() : null;
     const hasPath = pathVal!=null;
     const pathCls = guess ? " cand" : " taken";
     // guess mode: a branch is "alive" if its range overlaps [gLo,gHi]
@@ -802,6 +841,14 @@
         missing:"Kun ét håndtag kan flyttes. Lav"}[game] || "Lav dette tal";
       promptEl.innerHTML=`<div class="label">${label}</div>
         <div class="target">${game==="add" ? `${addA} + ${target-addA}` : target}</div>`;
+    }else if(game==="code"){
+      // the letters found so far, and a gap for each one left
+      const letters=[...word].map((ch,i)=> i<wordPos ? ch : "_").join(" ");
+      promptEl.innerHTML=`<div class="label">Hvilket bogstav er det?</div>
+        <div class="target small">${letters}</div>`;
+    }else if(mode==="compare"){
+      promptEl.innerHTML=`<div class="label">Hvilket tal er størst?</div>
+        <div class="target small">Tryk på det største</div>`;
     }else if(mode==="read"){
       promptEl.innerHTML=`<div class="label">Hvilket tal er det?</div>
         <div class="target small">Tryk på det rigtige</div>`;
@@ -821,28 +868,48 @@
     }
   }
 
-  // read mode: four answer choices
+  // the answer buttons, built once per question. Læs tallet: four numbers.
+  // Hemmelig kode: four letters, each with its number. Hvilket er størst?:
+  // the two numbers as rows of binary digits
   function buildAnswers(){
-    if(mode!=="read"){ answersEl.style.display="none"; answersEl.innerHTML=""; return; }
+    const compare=mode==="compare";
+    if(mode!=="read" && !compare){ answersEl.style.display="none"; answersEl.innerHTML=""; return; }
     answersEl.style.display="flex";
-    if(answerSet.length) return;
-    const set=new Set([target]);
-    while(set.size<4){
-      const d=target + (Math.floor(Math.random()*9)-4);
-      if(d<0||d>maxVal()) continue;
-      set.add(d);
+    if(answersEl.children.length) return;
+    let choices=pair;
+    if(!compare){
+      const lo = game==="code" ? 1 : 0, hi = game==="code" ? ABC.length : maxVal();
+      const set=new Set([target]);
+      while(set.size<4){
+        const d=target + rand(9)-4;
+        if(d>=lo && d<=hi) set.add(d);
+      }
+      choices=[...set].sort((a,b)=>a-b);
     }
-    answerSet=[...set].sort((a,b)=>a-b);
-    answersEl.innerHTML="";
-    answerSet.forEach(v=>{
+    choices.forEach(v=>{
       const b=mk(v,"",()=>{
         if(locked || afterRoll) return;
+        if(compare){ picked=v; setBitsTo(v); }
         rollThen(()=>{
-          if(v===target){ locked=true; winTimer=setTimeout(win,350); return; }
-          b.classList.add("wrong"); setTimeout(()=>b.classList.remove("wrong"),300);
-          holdPathBriefly();
+          if(v!==target){
+            b.classList.add("wrong"); setTimeout(()=>b.classList.remove("wrong"),300);
+            holdPathBriefly();
+            return;
+          }
+          locked=true;
+          if(game==="code"){ wordPos++; buildPrompt(); }
+          if(game==="code" && wordPos<word.length) winTimer=setTimeout(nextLetter,600);
+          else winTimer=setTimeout(win,350);
         });
       });
+      if(compare){
+        const digits=Array.from({length:bits},(_,i)=>bitOf(v,i));
+        b.className="pips";
+        b.setAttribute("aria-label",digits.join(" "));
+        b.innerHTML=digits.map(d=>`<span class="pip${d?" on":""}">${d}</span>`).join("");
+      }else if(game==="code"){
+        b.innerHTML=`${ABC[v-1]}<small>${v}</small>`;
+      }
       answersEl.appendChild(b);
     });
   }
@@ -858,7 +925,9 @@
       barEl.appendChild(mk(game==="puzzle" ? "Ny gåde" : "Nyt tal","btn ghost",newRound));
     }else if(mode==="read"){
       barEl.appendChild(mk("Hjælp","btn hint",giveHintRead));
-      barEl.appendChild(mk("Nyt tal","btn ghost",newRound));
+      barEl.appendChild(mk(game==="code" ? "Nyt ord" : "Nyt tal","btn ghost",newRound));
+    }else if(mode==="compare"){
+      barEl.appendChild(mk("Nye tal","btn ghost",newRound));
     }else if(mode==="count"){
       barEl.appendChild(mk("−1","btn ghost",()=>step(-1)));
       barEl.appendChild(mk("+1","btn check",()=>step(1)));
@@ -986,6 +1055,8 @@
     const text={
       add:`${addA} + ${target-addA} = ${target}.`,
       puzzle:`Du løste gåden med ${currentValue()}.`,
+      compare:`Ja! ${target} er større end ${Math.min(...pair)}.`,
+      code:`Ordet var ${word}.`,
     }[game] || (mode==="set" ? `Du lavede tallet ${target}.` : `Ja! Det var ${target}.`);
     showCard("⭐", text, "Videre");
   }
@@ -1028,11 +1099,13 @@
     flip:   {board:"set", goal:true, name:"Ét skub", desc:"Flyt kun ét håndtag"},
     missing:{board:"set", goal:true, name:"Låste håndtag", desc:"Kun ét kan flyttes"},
     puzzle: {board:"set",            name:"Gåder", desc:"Små opgaver at tænke over"},
-    read: {board:"read",  name:"Læs tallet", desc:"Hvilket tal viser håndtagene?"},
+    read:   {board:"read",    name:"Læs tallet", desc:"Hvilket tal viser håndtagene?"},
+    compare:{board:"compare", name:"Hvilket er størst?", desc:"Vælg det største tal"},
+    code:   {board:"read",    name:"Hemmelig kode", desc:"Find ordet, bogstav for bogstav"},
     count:{board:"count", name:"Tæl op",     desc:"Se hvad +1 gør"},
     guess:{board:"guess", name:"Gæt tallet", desc:"Find tallet på få gæt"},
   };
-  const MENU=[["Lav tal",["set","add","flip","missing","puzzle"]], ["Læs tal",["read"]],
+  const MENU=[["Lav tal",["set","add","flip","missing","puzzle"]], ["Læs tal",["read","compare","code"]],
     ["Leg",["count","guess"]]];
   const menu=$("menu"), gameBtn=$("gameBtn");
   for(const [title,ids] of MENU){
@@ -1049,6 +1122,9 @@
   function pickGame(id){
     game=id;
     $("gameName").textContent=GAMES[id].name;
+    // the alphabet needs 5 levers
+    if(game==="code" && bits<5) bits=5;
+    setLevelButtons();
     newRound();
   }
   function openMenu(){
@@ -1083,7 +1159,10 @@
   // ---------- level picker (manual, stays put) ----------
   const levelButtons=[...document.querySelectorAll(".lvlbtn")];
   const setLevelButtons = ()=>{
-    levelButtons.forEach(b=>markActive(b, +b.dataset.bits===bits));
+    levelButtons.forEach(b=>{
+      markActive(b, +b.dataset.bits===bits);
+      b.disabled = game==="code" && +b.dataset.bits<5;
+    });
     moveThumb($("levels"));
   };
   levelButtons.forEach(b=>{
