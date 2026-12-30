@@ -23,8 +23,10 @@
     --rail:#9fb3cf;
     --accent:#ff3b30;      /* the toy's red */
     --accent-deep:#cc2f26;
-    --blue:#2e9bff;        /* lever blue */
-    --blue-deep:#1f6fc4;
+    --path:#27c3ff;        /* lit rails and levers that are on */
+    --well:#16294a;        /* sunken parts of the board: switch tracks, cups */
+    --edge:#2a4675;        /* hairline around the board and its wells */
+    --dim:#7f9ac6;         /* quiet text on the board */
     --on:#3ddc84;          /* lit / correct */
     --gold:#ffcd2e;
     --shadow:rgba(8,18,34,.45);
@@ -100,14 +102,14 @@
   /* board header: the path toggle, or the guess tally in guess mode */
   .boardhead{
     grid-column:1/-1;grid-row:1;display:flex;align-items:center;justify-content:space-between;
-    min-height:22px;margin-bottom:6px;font-size:13px;font-weight:800;color:#5b6b85;
+    min-height:22px;margin-bottom:6px;font-size:13px;font-weight:800;color:var(--dim);
   }
   .previewtoggle{cursor:pointer}
   .previewtoggle input{width:0;height:0;position:absolute;opacity:0}
   .previewtoggle span{position:relative;display:block;padding-right:44px}
   .previewtoggle span::before{content:"";position:absolute;right:0;top:50%;
     transform:translateY(-50%);width:36px;height:20px;border-radius:999px;
-    background:#b4c2d9;box-shadow:inset 0 1px 3px rgba(16,32,54,.3);transition:background .2s}
+    background:var(--well);box-shadow:inset 0 0 0 1px var(--edge);transition:background .2s}
   .previewtoggle span::after{content:"";position:absolute;right:18px;top:50%;
     transform:translateY(-50%);width:16px;height:16px;border-radius:50%;
     background:#fff;box-shadow:0 1px 2px rgba(16,32,54,.35);transition:transform .2s}
@@ -130,10 +132,10 @@
      cups and their numbers lined up under its leaves */
   .board{
     display:grid;grid-template-columns:var(--gutter) minmax(0,1fr);column-gap:6px;
-    background:linear-gradient(180deg,#dfe7f4,#f4f6fb);
+    background:linear-gradient(180deg,#132543,#0b1730);
     border-radius:22px;padding:12px 12px 8px;
-    box-shadow:0 14px 30px var(--shadow), inset 0 2px 0 #fff;
-    border:3px solid #c2cee3;
+    box-shadow:0 14px 30px rgba(4,10,22,.6), inset 0 1px 0 rgba(255,255,255,.08);
+    border:1px solid var(--edge);
   }
 
   /* levers: a switch per bit, level with the fork it steers. The knob slides
@@ -145,22 +147,22 @@
   }
   .levers.idle{opacity:.35}
   .bit{height:40px;display:flex;align-items:center;justify-content:flex-end;gap:6px}
-  .pow{min-width:18px;text-align:right;font-size:13px;font-weight:800;color:#5b6b85}
+  .pow{min-width:18px;text-align:right;font-size:13px;font-weight:800;color:var(--dim)}
   .lever{
     flex:none;width:60px;height:40px;border:none;padding:0;cursor:pointer;
-    position:relative;border-radius:999px;background:#cdd8ea;
-    box-shadow:inset 0 2px 4px rgba(16,32,54,.28);transition:background .15s;
+    position:relative;border-radius:999px;background:var(--well);
+    box-shadow:inset 0 0 0 1px var(--edge);transition:background .15s;
   }
   .lever:disabled{cursor:default}
   .lever .knob{
     position:absolute;top:3px;left:3px;width:34px;height:34px;border-radius:50%;
-    background:#fff;color:#5b6b85;box-shadow:0 2px 0 #aab8d0;
+    background:#e8f1ff;color:#3a5d94;box-shadow:0 2px 4px rgba(0,0,0,.5);
     font-size:21px;font-weight:800;line-height:34px;text-align:center;
     transition:transform .18s cubic-bezier(.3,1.5,.6,1),color .15s;
   }
-  .lever.on{background:linear-gradient(180deg,var(--blue),var(--blue-deep))}
-  .lever.on .knob{transform:translateX(20px);color:var(--blue-deep);box-shadow:0 2px 0 #15518f}
-  .lever:not(:disabled):active .knob{background:#eaf0f9}
+  .lever.on{background:linear-gradient(180deg,var(--path),#1487d6);box-shadow:none}
+  .lever.on .knob{transform:translateX(20px);color:#1487d6}
+  .lever:not(:disabled):active .knob{background:#cfe0f5}
   .lever.hint{outline:4px dashed var(--gold);outline-offset:3px;animation:pulse 1s infinite}
   @keyframes pulse{50%{outline-color:#fff}}
 
@@ -169,61 +171,69 @@
   /* svg height is set in JS to its viewBox height (1px = 1 unit) so the tree
      never stretches — circles and the marble stay perfectly round at any width */
   .run svg{width:100%;display:block;overflow:visible}
-  /* each rail is a tube: a dark casing with a light core on top. --w is the
-     casing width in px, set per tree row so crowded rows get thinner tubes */
-  .rail,.core,.hintpath{fill:none;stroke-linecap:round}
-  .rail{stroke:#b1bfd7;stroke-width:calc(var(--w)*1px)}
-  .core{stroke:#f7f9fd;stroke-width:calc(var(--w)*.42px)}
+  /* each rail is a dark channel with a lighter line down its middle. --w is
+     the channel width in px, set per tree row so crowded rows get thinner
+     rails. The highlighted path lights up */
+  .rail,.core,.hintpath,.gate{fill:none;stroke-linecap:round}
+  .rail{stroke:#27426e;stroke-width:calc(var(--w)*1px)}
+  .core{stroke:#3a5d94;stroke-width:calc(var(--w)*.35px)}
   .rail.dead,.core.dead{opacity:.3}
-  .rail.alive,.rail.taken{stroke:var(--blue-deep)}
-  .core.alive{stroke:#a9d5ff}
-  .core.taken{stroke:#7cc0ff}
-  .rail.cand{stroke:#c28f00}
-  .core.cand{stroke:#ffe27a}
-  .glow{filter:drop-shadow(0 0 4px rgba(46,155,255,.6))}
-  .glow.cand{filter:drop-shadow(0 0 4px rgba(255,190,20,.85))}
+  .rail.alive{stroke:#2f6fae}
+  .core.alive{stroke:#8fc7ff}
+  .rail.taken{stroke:var(--path)}
+  .core.taken{stroke:#d6f6ff}
+  .rail.cand{stroke:#e0a800}
+  .core.cand{stroke:#fff0b0}
+  .glow{filter:drop-shadow(0 0 5px rgba(39,195,255,.85))}
+  .glow.cand{filter:drop-shadow(0 0 5px rgba(255,190,20,.85))}
   .hintpath{stroke:var(--gold);stroke-width:5;
     stroke-dasharray:7 7;animation:flow 1s linear infinite}
   @keyframes flow{to{stroke-dashoffset:-28}}
-  /* forks are pegs */
-  .node{fill:#f7f9fd;stroke:#9fb0ca}
+  /* a fork is a gate: a flap on a pivot that tips the way its row's lever
+     points, so the marble rolls off its low end. Rows too crowded for a
+     flap, the leaves, and guess mode get a plain peg */
+  .gate{stroke:#5d86c4;stroke-width:calc(var(--g)*1px)}
+  .gate.taken{stroke:#f2fbff}
+  .pivot{fill:#0b1730}
+  .node{fill:#0b1730;stroke:#4f77b3}
   .node.dead{opacity:.35}
-  .node.taken{fill:var(--blue-deep);stroke:#fff}
-  .node.cand{fill:#c28f00;stroke:#fff}
+  .node.taken{fill:#d6f6ff;stroke:var(--path)}
+  .node.cand{fill:#fff0b0;stroke:#e0a800}
   /* dotted line from a lever to the fork it currently steers */
-  .rowguide{stroke:var(--blue-deep);stroke-width:1.5;stroke-dasharray:1 5;stroke-linecap:round;opacity:.45}
-  .rowguide.hint{stroke:#e0a800;stroke-width:2.5;opacity:1}
-  .marble{stroke:#fff;stroke-width:1.5;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
+  .rowguide{stroke:var(--path);stroke-width:1.5;stroke-dasharray:1 5;stroke-linecap:round;opacity:.5}
+  .rowguide.hint{stroke:var(--gold);stroke-width:2.5;opacity:1}
+  .marble{stroke:#fff;stroke-width:1.5;filter:drop-shadow(0 2px 2px rgba(0,0,0,.45))}
 
   /* slots 0..max: one cup under each leaf */
   .slots{grid-column:2;grid-row:3;display:flex;gap:2px;border-radius:4px}
   .slot{
-    flex:1;min-width:0;height:var(--cup-h);background:#d3dcec;
-    border-radius:2px 2px 8px 8px;box-shadow:inset 0 4px 4px rgba(16,32,54,.2);
+    flex:1;min-width:0;height:var(--cup-h);background:var(--well);
+    border-radius:2px 2px 8px 8px;box-shadow:inset 0 0 0 1px var(--edge);
     transition:background .2s,opacity .2s;
   }
   .slots.dense{gap:1px}
-  .slots.dense .slot{border-radius:1px 1px 3px 3px}
-  /* pale with a red rim, so the red marble stands out in it */
-  .slot.lit{background:#ffe4e1;box-shadow:inset 0 0 0 2px var(--accent)}
+  .slots.dense .slot{border-radius:1px 1px 3px 3px;background:#223a63;box-shadow:none}
+  /* dark red with a red rim, so the marble stands out in it */
+  .slot.lit,.slots.dense .slot.lit{background:#3a1418;
+    box-shadow:inset 0 0 0 2px var(--accent), 0 0 10px rgba(255,59,48,.6)}
   .slot.goal{outline:3px solid var(--gold);outline-offset:1px}
   .slots.dense .slot.goal{outline-width:2px}
   /* guess mode (binary search): the row is one control — drag or tap to pick */
   .slots.guessmode{cursor:pointer;touch-action:none}
   .slots:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
   .slot.dead{opacity:.25}
-  .slot.miss{background:#ffb3ad}
-  .slot.cand{background:var(--gold)}
+  .slot.miss,.slots.dense .slot.miss{background:#a8362f}
+  .slot.cand,.slots.dense .slot.cand{background:var(--gold)}
 
   /* slot numbers sit under the cups so the marble never covers them */
   .slabs{grid-column:2;grid-row:4;position:relative;height:22px;margin-top:4px}
   .slab{
     position:absolute;top:0;transform:translateX(-50%);padding:0 4px;
-    font-size:10px;font-weight:800;line-height:18px;color:#7d8aa3;
+    font-size:10px;font-weight:800;line-height:18px;color:var(--dim);
     border-radius:6px;white-space:nowrap;
   }
   .slab.dead{opacity:.3}
-  .slab.miss{color:#b3261e}
+  .slab.miss{color:#ff8a80}
   .slab.lit,.slab.goal,.slab.cand{font-size:12px;z-index:1}
   .slab.lit{background:var(--accent);color:#fff}
   .slab.goal{background:#fff6d6;color:#7a5800;box-shadow:inset 0 0 0 2px var(--gold)}
@@ -273,14 +283,15 @@
   .toast.show{display:flex;animation:fade .2s}
   @keyframes fade{from{opacity:0}}
   .card{
-    background:var(--panel);color:var(--ink);border-radius:24px;padding:30px 34px;
+    background:linear-gradient(180deg,#1a3157,#0f1f3a);color:#fff;
+    border:1px solid var(--edge);border-radius:24px;padding:30px 34px;
     text-align:center;box-shadow:0 20px 50px var(--shadow);max-width:320px;
     animation:pop .4s cubic-bezier(.2,1.25,.4,1);
   }
   @keyframes pop{from{transform:translateY(18px) scale(.9);opacity:0}}
   .card .big{font-size:54px;margin-bottom:6px}
   .card h2{margin:0 0 4px;font-size:26px}
-  .card p{margin:0 0 18px;color:#54657f;font-weight:600}
+  .card p{margin:0 0 18px;color:#bcd0ec;font-weight:600}
 
   .confetti{position:fixed;top:-10px;width:9px;height:14px;border-radius:2px;z-index:25;
     animation:fall linear forwards}
@@ -378,10 +389,13 @@
   let cand = null;           // Gæt tallet: slot under the finger / arrow keys
   let guessOver = false;     // Gæt tallet: round finished
   let shownBits = null;      // lever states the marble last rolled for
-  let hintTimer, winTimer, marbleRaf = 0;
+  let gateBits = [];         // lever states the gates were last drawn for
+  let checking = false;      // Tjek: "roll" while the marble runs, "shown" after a miss
+  let hintTimer, winTimer, checkTimer, marbleRaf = 0;
 
   // tree geometry in px; the lever column and the cups read it from CSS
   const TOP_Y = 24, ROW_H = 48, CUP_H = 22;
+  const GATE_TILT = 30;      // degrees a gate's flap tips off level
 
   const $ = id => document.getElementById(id);
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -407,7 +421,8 @@
   // ---------- build a new round ----------
   function newRound(){
     locked=false;
-    clearTimeout(winTimer); clearTimeout(hintTimer);
+    clearTimeout(winTimer); clearTimeout(hintTimer); clearTimeout(checkTimer);
+    checking=false;
     hintBit=-1; answerSet=[]; shownBits=null;
     target = randomNumber(target);
     // Læs tallet shows the levers set to the target; the kid reads the value
@@ -444,7 +459,11 @@
         const b=el("button","lever"); b.type="button";
         b.setAttribute("aria-label","Håndtag "+place(i));
         b.appendChild(el("span","knob"));
-        b.onclick=()=>{ if(locked||mode!=="set")return; bitsState[i]^=1; render(); };
+        b.onclick=()=>{
+          if(locked||checking==="roll"||mode!=="set")return;
+          clearTimeout(checkTimer); checking=false;
+          bitsState[i]^=1; render();
+        };
         wrap.append(pow,b);
         leversEl.appendChild(wrap);
       }
@@ -541,14 +560,25 @@
     // nodes shrink where a row gets crowded
     const radius=depth=> Math.min(4, Math.max(1.5, W/(1<<depth)*0.3));
 
-    const pathVal = guess ? cand : (preview ? currentValue() : null);
+    // Tjek shows the path even when the preview is off
+    const pathVal = guess ? cand : ((preview || checking) ? currentValue() : null);
     const hasPath = pathVal!=null;
     const pathCls = guess ? " cand" : " taken";
     // guess mode: a branch is "alive" if its range overlaps [gLo,gHi]
     const stateOf = node => !guess ? "" : (node.hi>=gLo && node.lo<=gHi) ? " alive" : " dead";
-    const dot=(node,y,depth)=>{
+    const peg=(node,y,depth)=>{
       const r=radius(depth), cls=node.onPath ? pathCls : stateOf(node)===" dead" ? " dead" : "";
       return `<circle class="node${cls}" cx="${node.x}" cy="${y}" r="${r}" stroke-width="${r*0.4}"/>`;
+    };
+    // a gate's flap is under half as long as the gap between forks in its row
+    const flapLen=depth=> Math.min(20, W/(1<<depth)*0.45);
+    const dot=(node,y,depth)=>{
+      const len=flapLen(depth);
+      if(guess || depth===n || len<6) return peg(node,y,depth);
+      const g=Math.max(2, len*0.28);
+      return `<line class="gate${node.onPath?" taken":""}" data-d="${depth}" x1="${node.x-len/2}" y1="${y}" x2="${node.x+len/2}" y2="${y}"
+        style="--g:${g};transform-origin:${node.x}px ${y}px;transform:rotate(${bitsState[depth]?GATE_TILT:-GATE_TILT}deg)"/>
+        <circle class="pivot" cx="${node.x}" cy="${y}" r="${g*0.28}"/>`;
     };
     const tube=(cls,w,d)=>
       [`<path class="rail${cls}" style="--w:${w}" d="${d}"/>`, `<path class="core${cls}" style="--w:${w}" d="${d}"/>`];
@@ -605,17 +635,30 @@
     svg.innerHTML=MARBLE_GRAD+guides+rails+cores+
       `<g class="glow${guess?" cand":""}">${pathRails}${pathCores}</g>`+hints+nodes+marble;
 
+    // every gate in a row tips over when that row's lever flips
+    if(!reduceMotion.matches && gateBits.length===n){
+      bitsState.forEach((b,d)=>{
+        if(b===gateBits[d]) return;
+        const to=b?GATE_TILT:-GATE_TILT;
+        svg.querySelectorAll(`.gate[data-d="${d}"]`).forEach(g=>g.animate(
+          [{transform:`rotate(${-to}deg)`},{transform:`rotate(${to}deg)`}],
+          {duration:220,easing:"cubic-bezier(.3,1.6,.6,1)"}));
+      });
+    }
+    gateBits=bitsState.slice();
+
     // roll from the highest fork whose lever changed; from the top on a new
-    // round; not at all when the levers are as the marble last saw them
+    // round or a check; not at all when the levers are as the marble last
+    // saw them. A check that has nothing to roll gets its verdict at once
     let from=0;
     if(shownBits && shownBits.length===n) from=bitsState.findIndex((b,i)=>b!==shownBits[i]);
     shownBits = showMarble ? bitsState.slice() : null;
-    if(showMarble && from>=0) rollMarble(pts, from, cupY);
+    if(showMarble && from>=0 && !reduceMotion.matches) rollMarble(pts, from, cupY);
+    else if(checking==="roll") finishCheck();
   }
 
   // roll the marble along the rails from fork `from` down into its cup
   function rollMarble(pts, from, cupY){
-    if(reduceMotion.matches) return;   // marble already parked in its cup
     const ball=svg.querySelector(".marble");
     let d=`M ${pts[from][0]} ${pts[from][1]}`;
     for(let k=from;k<pts.length-1;k++){
@@ -640,8 +683,29 @@
       slabsEl.querySelector(".lit")?.animate(
         [1,1.4,1].map(s=>({transform:`translateX(-50%) scale(${s})`})),
         {duration:280,easing:"ease-out"});
+      if(checking==="roll") finishCheck();
     };
     step(t0);
+  }
+
+  // Tjek: send the marble down from the top, and judge once it has landed
+  function check(){
+    if(locked || checking==="roll") return;
+    clearTimeout(checkTimer); clearTimeout(hintTimer);
+    hintBit=-1; shownBits=null;
+    checking="roll";
+    render();
+  }
+  function finishCheck(){
+    if(currentValue()===target){
+      checking=false; locked=true;
+      winTimer=setTimeout(win,350);
+      return;
+    }
+    // a miss: gentle wobble, no scolding. The path stays up for a moment
+    checking="shown";
+    nudge();
+    checkTimer=setTimeout(()=>{ checking=false; render(); },1500);
   }
 
   function buildPrompt(){
@@ -695,11 +759,7 @@
     barEl.dataset.mode=mode;
     barEl.innerHTML="";
     if(mode==="set"){
-      barEl.appendChild(mk("Tjek","btn check",()=>{
-        if(locked)return;
-        if(currentValue()===target) win();
-        else nudge();
-      }));
+      barEl.appendChild(mk("Tjek","btn check",check));
       barEl.appendChild(mk("Hjælp","btn hint",giveHint));
       barEl.appendChild(mk("Nyt tal","btn ghost",newRound));
     }else if(mode==="read"){

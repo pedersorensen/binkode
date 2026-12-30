@@ -56,6 +56,8 @@ Render pipeline — `render()` calls, in order:
   path with the marble when `preview` is on, or in guess mode the path to the
   candidate slot, with branches outside `[gLo,gHi]` dimmed. The marble rolls
   along the rails from the highest fork whose lever changed (`rollMarble()`).
+  Each fork is a gate: a flap that tips the way its row's lever points. All
+  gates in a row tip together when that lever flips.
 - `buildPrompt()`, `buildAnswers()`, `buildBar()`, `updateLive()`.
 
 Anything that can hold keyboard focus (levers, the slot row, the action bar,
@@ -71,6 +73,9 @@ Helpers: `maxVal()`, `place(i)`, `bitOf(v,i)`, `currentValue()`,
 
 ## Modes (the `mode` variable; switch buttons map in `MODES`)
 - **set** ("Sæt tallet") — number shown; child flips levers; *Tjek* / *Hjælp*.
+  *Tjek* sends the marble down from the top, path shown even when the preview
+  is off, and gives its verdict once the marble has landed (`check()`,
+  `finishCheck()`).
 - **read** ("Læs tallet") — levers preset to target; 4 answer choices. The lit
   slot's number is **hidden** on purpose (reading the value is the question).
 - **count** ("Tæl op") — read-only levers; +1 / −1 / Nulstil drive `countVal`;
@@ -93,8 +98,11 @@ Helpers: `maxVal()`, `place(i)`, `bitOf(v,i)`, `currentValue()`,
   number where it shouldn't (see the label rules at the end of `buildSlots()`).
 
 ## Design tokens (CSS `:root`)
-`--bg`/`--bg2` navy board, `--accent` red (#ff3b30, the toy's marble),
-`--blue`/`--blue-deep` levers, `--on` green (correct), `--gold` highlights.
+`--bg`/`--bg2` navy page, `--accent` red (#ff3b30, the toy's marble),
+`--path` cyan (lit rails, levers that are on), `--well`/`--edge` the board's
+sunken parts and hairlines, `--dim` quiet text on the board, `--on` green
+(correct), `--gold` highlights. The board is dark like the page; the lit path
+is the brightest thing on it.
 
 ## Good next features (discussed, not yet built)
 - **Beskeder** (messages): 8-bit letters, spell a short Danish word — gives
