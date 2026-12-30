@@ -2,10 +2,12 @@
 <html lang="da">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>BinKode</title>
+<meta name="description" content="Lær binære tal ved at flytte håndtag og se kuglen falde.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0e1b2e">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="BinKode">
@@ -26,6 +28,7 @@
     --on:#3ddc84;          /* lit / correct */
     --gold:#ffcd2e;
     --shadow:rgba(8,18,34,.45);
+    --gutter:84px;         /* lever column beside the tree */
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0}
@@ -36,30 +39,35 @@
       var(--bg);
     color:var(--panel);
     min-height:100vh;min-height:100dvh;
-    display:flex;flex-direction:column;align-items:center;
+    padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
     overflow-x:hidden;
-    user-select:none;
+    user-select:none;-webkit-user-select:none;
   }
   /* faint binary texture, like the board print */
   body::before{
     content:"";position:fixed;inset:0;pointer-events:none;opacity:.05;
     background-image:repeating-linear-gradient(90deg,#7fd0ff 0 2px,transparent 2px 22px);
+    -webkit-mask:radial-gradient(circle at 50% 30%, #000 0%, transparent 75%);
     mask:radial-gradient(circle at 50% 30%, #000 0%, transparent 75%);
   }
+  main{display:flex;flex-direction:column;align-items:center}
+  button{font-family:inherit}
+  button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 
   header{
-    width:100%;max-width:720px;padding:18px 20px 6px;
+    width:100%;max-width:720px;
+    padding:calc(18px + env(safe-area-inset-top)) 20px 6px;
     display:flex;align-items:center;justify-content:space-between;gap:10px;
   }
-  .logo{display:flex;align-items:baseline;gap:2px;font-weight:800;letter-spacing:.5px}
-  .logo .b{font-size:30px;color:#fff}
-  .logo .k{font-size:30px;color:var(--accent)}
-  .logo .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);align-self:flex-end;margin-bottom:7px;margin-left:1px}
+  .logo{margin:0;display:flex;align-items:baseline;gap:2px;font-size:30px;line-height:1.2;font-weight:800;letter-spacing:.5px}
+  .logo .b{color:#fff}
+  .logo .k{color:var(--accent)}
+  .logo .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);margin-left:1px}
 
   .levelpick{display:flex;align-items:center;gap:5px;font-weight:700;font-size:13px;color:#bcd0ec}
   .levelpick span{margin-right:2px}
   .lvlbtn{
-    font-family:inherit;font-weight:800;font-size:15px;cursor:pointer;border:none;
+    font-weight:800;font-size:15px;cursor:pointer;border:none;
     width:34px;height:34px;border-radius:10px;color:#0c1830;background:#9fb3cf;
     transition:transform .08s,background .15s;
   }
@@ -69,14 +77,14 @@
   /* mode toggle */
   .modes{display:flex;gap:8px;margin:6px 0 2px;flex-wrap:wrap;justify-content:center;max-width:460px;padding:0 10px}
   .modes button{
-    font-family:inherit;font-weight:700;font-size:14px;cursor:pointer;
+    font-weight:700;font-size:14px;cursor:pointer;
     border:none;border-radius:999px;padding:9px 14px;color:#0c1830;
     background:#9fb3cf;transition:transform .1s, background .2s;
   }
   .modes button.active{background:var(--gold);box-shadow:0 4px 0 #c79b15}
   .modes button:active{transform:translateY(2px)}
 
-  .previewtoggle{display:flex;align-items:center;gap:8px;margin:2px 0 0;
+  .previewtoggle{display:flex;align-items:center;gap:8px;margin:6px 0 0;
     font-weight:700;font-size:14px;color:#cfe0f5;cursor:pointer}
   .previewtoggle input{width:0;height:0;position:absolute;opacity:0}
   .previewtoggle span{position:relative;padding-left:50px}
@@ -91,111 +99,124 @@
   .previewtoggle input:focus-visible + span::before{outline:3px solid var(--gold);outline-offset:2px}
 
   /* prompt */
-  .prompt{
-    text-align:center;margin:14px 0 6px;min-height:64px;
-  }
-  .prompt .label{font-size:16px;color:#bcd0ec;font-weight:600}
+  .prompt{text-align:center;margin:12px 0 8px;min-height:84px}
+  .prompt .label{font-size:16px;line-height:1.4;color:#bcd0ec;font-weight:600}
   .prompt .target{
     font-size:60px;font-weight:800;line-height:1;color:#fff;
     text-shadow:0 3px 0 var(--accent-deep);
   }
-  .prompt .target.small{font-size:34px;text-shadow:none;color:var(--gold)}
+  .prompt .target.small{font-size:34px;line-height:1.5;text-shadow:none;color:var(--gold)}
 
   /* ---- the machine ---- */
-  .machine{
-    position:relative;width:100%;max-width:720px;padding:0 14px 10px;
-  }
+  .machine{width:100%;max-width:720px;padding:0 14px 10px}
+  /* column 1 holds one lever per tree row; column 2 the tree, with the slot
+     cups and their numbers lined up under its leaves */
   .board{
+    display:grid;grid-template-columns:var(--gutter) minmax(0,1fr);column-gap:6px;
     background:linear-gradient(180deg,#dfe7f4,#f4f6fb);
-    border-radius:22px;padding:14px 12px 10px;
+    border-radius:22px;padding:12px 12px 8px;
     box-shadow:0 14px 30px var(--shadow), inset 0 2px 0 #fff;
     border:3px solid #c2cee3;
   }
 
-  /* levers row */
-  .levers{display:flex;gap:8px;justify-content:center}
-  .bit{flex:1;max-width:120px;display:flex;flex-direction:column;align-items:center}
+  /* levers: a switch per bit, level with the fork it steers. The knob slides
+     the way the marble turns: left for 0, right for 1 */
+  .levers{
+    grid-column:1;grid-row:1;display:flex;flex-direction:column;
+    gap:calc(var(--row-h) - 40px);padding-top:calc(var(--top-y) - 20px);
+    transition:opacity .2s;
+  }
+  .levers.idle{opacity:.35}
+  .bit{height:40px;display:flex;align-items:center;justify-content:flex-end;gap:6px}
+  .pow{min-width:18px;text-align:right;font-size:13px;font-weight:800;color:#5b6b85}
   .lever{
-    width:100%;border:none;cursor:pointer;font-family:inherit;
-    border-radius:14px;padding:14px 0 16px;position:relative;
-    background:#cdd8ea;color:#5b6b85;font-weight:800;
-    box-shadow:0 5px 0 #aab8d0;transition:transform .08s, box-shadow .08s, background .15s, color .15s;
+    flex:none;width:60px;height:40px;border:none;padding:0;cursor:pointer;
+    position:relative;border-radius:999px;background:#cdd8ea;
+    box-shadow:inset 0 2px 4px rgba(16,32,54,.28);transition:background .15s;
   }
-  .lever .pow{font-size:13px;opacity:.8;display:block}
-  .lever .val{font-size:26px;display:block;line-height:1}
-  .lever.on{
-    background:linear-gradient(180deg,var(--blue),var(--blue-deep));
-    color:#fff;box-shadow:0 5px 0 #15518f;
+  .lever:disabled{cursor:default}
+  .lever .knob{
+    position:absolute;top:3px;left:3px;width:34px;height:34px;border-radius:50%;
+    background:#fff;color:#5b6b85;box-shadow:0 2px 0 #aab8d0;
+    font-size:21px;font-weight:800;line-height:34px;text-align:center;
+    transition:transform .18s cubic-bezier(.3,1.5,.6,1),color .15s;
   }
-  .lever:active{transform:translateY(3px);box-shadow:0 2px 0 #aab8d0}
-  .lever.on:active{box-shadow:0 2px 0 #15518f}
+  .lever.on{background:linear-gradient(180deg,var(--blue),var(--blue-deep))}
+  .lever.on .knob{transform:translateX(20px);color:var(--blue-deep);box-shadow:0 2px 0 #15518f}
+  .lever:not(:disabled):active .knob{background:#eaf0f9}
   .lever.hint{outline:4px dashed var(--gold);outline-offset:3px;animation:pulse 1s infinite}
   @keyframes pulse{50%{outline-color:#fff}}
 
   /* marble run = binary decision tree */
-  .run{position:relative;width:100%;margin-top:6px}
+  .run{grid-column:2;grid-row:1;position:relative;z-index:1;min-width:0}
   /* svg height is set in JS to its viewBox height (1px = 1 unit) so the tree
      never stretches — circles and the marble stay perfectly round at any width */
   .run svg{width:100%;display:block;overflow:visible}
-  .edge{stroke:var(--rail);stroke-width:2.5;fill:none;opacity:.3}
+  .edge{stroke:var(--rail);stroke-width:2.5;fill:none;opacity:.3;stroke-linecap:round}
+  .edge.dead{opacity:.12}
+  .edge.alive{stroke:var(--blue-deep);opacity:.85}
   .edge.taken{stroke:var(--blue-deep);stroke-width:4;opacity:.9}
+  .edge.cand{stroke:#e0a800;stroke-width:4;opacity:1}
   .edge.hintpath{stroke:var(--gold);opacity:1;stroke-width:5;
     stroke-dasharray:7 7;animation:flow 1s linear infinite}
   @keyframes flow{to{stroke-dashoffset:-28}}
   .node{fill:#c2cee3;opacity:.6}
-  .node.onpath{fill:var(--blue-deep);opacity:1}
-  .forklabel{font-size:11px;font-weight:800;fill:#5b6b85}
-  .marble{fill:var(--accent);stroke:#fff;stroke-width:2;
-    filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
+  .node.taken{fill:var(--blue-deep);opacity:1}
+  .node.cand{fill:#e0a800;opacity:1}
+  /* dotted line from a lever to the fork it currently steers */
+  .rowguide{stroke:var(--blue-deep);stroke-width:1.5;stroke-dasharray:1 5;stroke-linecap:round;opacity:.45}
+  .rowguide.hint{stroke:#e0a800;stroke-width:2.5;opacity:1}
+  .marble{stroke:#fff;stroke-width:1.5;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
 
-  /* slots 0..max  (compact ticks; the lit one pops) */
-  .slots{display:flex;gap:2px;justify-content:center;margin-top:6px}
+  /* slots 0..max: one cup under each leaf */
+  .slots{grid-column:2;grid-row:2;display:flex;gap:2px;border-radius:4px}
   .slot{
-    flex:1;min-width:0;text-align:center;font-weight:800;font-size:0;
-    color:#7d8aa3;background:#e7edf7;border-radius:5px;padding:10px 0 4px;
-    transition:background .2s,color .2s,transform .2s;position:relative;
+    flex:1;min-width:0;height:var(--cup-h);background:#d3dcec;
+    border-radius:2px 2px 8px 8px;box-shadow:inset 0 4px 4px rgba(16,32,54,.2);
+    transition:background .2s,opacity .2s;
   }
-  .slot::after{content:attr(data-n);position:absolute;left:0;right:0;bottom:3px;
-    font-size:10px;opacity:.55}
-  .slot.lit{background:var(--accent);transform:translateY(-3px);
-    box-shadow:0 4px 0 var(--accent-deep)}
-  .slot.lit::after{color:#fff;opacity:1;font-size:12px;font-weight:800}
+  .slots.dense{gap:1px}
+  .slots.dense .slot{border-radius:1px 1px 3px 3px}
+  .slot.lit{background:var(--accent);box-shadow:inset 0 4px 4px rgba(120,10,5,.35)}
   .slot.goal{outline:3px solid var(--gold);outline-offset:1px}
-  .slot.goal::after{opacity:1;color:#b8860b}
+  .slots.dense .slot.goal{outline-width:2px}
+  /* guess mode (binary search): the row is one control — drag or tap to pick */
+  .slots.guessmode{cursor:pointer;touch-action:none}
+  .slots:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+  .slot.dead{opacity:.25}
+  .slot.miss{background:#ffb3ad}
+  .slot.cand{background:var(--gold)}
 
-  /* when many slots, hide resting numbers; only lit + goal stay legible */
-  .slots.dense .slot::after{content:""}
-  .slots.dense .slot.lit::after{content:attr(data-n)}
-  .slots.dense .slot.goal::after{content:attr(data-n)}
+  /* slot numbers sit under the cups so the marble never covers them */
+  .slabs{grid-column:2;grid-row:3;position:relative;height:22px;margin-top:4px}
+  .slab{
+    position:absolute;top:0;transform:translateX(-50%);padding:0 4px;
+    font-size:10px;font-weight:800;line-height:18px;color:#7d8aa3;
+    border-radius:6px;white-space:nowrap;
+  }
+  .slab.dead{opacity:.3}
+  .slab.miss{color:#b3261e}
+  .slab.lit,.slab.goal,.slab.cand{font-size:12px;z-index:1}
+  .slab.lit{background:var(--accent);color:#fff}
+  .slab.goal{background:#fff6d6;color:#7a5800;box-shadow:inset 0 0 0 2px var(--gold)}
+  .slab.cand{background:var(--gold);color:#0c1830}
 
-  /* read mode: the marble still lands and lights a slot, but never reveal its
-     number — reading which value that is, is the whole question */
-  .slots.readmode .slot::after{content:""}
-  .slots.readmode .slot.lit::after{content:""}
-
-  /* guess mode (binary search) */
-  .slots.guessmode .slot::after{content:attr(data-n)}
-  .slot.pick{cursor:pointer}
-  .slot.pick:hover{background:#d3ddee}
-  .slot.dead{opacity:.25;pointer-events:none}
-  .slot.miss{background:#ffd1ce}
-  .slot.miss::after{color:#b3261e;opacity:1}
-  /* edges dim/brighten by surviving range */
-  .edge.dead{opacity:.12}
-  .edge.alive{stroke:var(--blue-deep);opacity:.85}
-
-  /* live readout */
-  .readout{display:flex;align-items:center;justify-content:center;gap:10px;margin:14px 0 4px}
-  /* the live readout is the CURRENT value — kept softer than the white goal
-     number above so the two big numbers don't compete; turns green on match */
-  .readout .eq{font-size:20px;color:#8ea6c7;font-weight:700}
-  .readout .num{font-size:40px;font-weight:800;color:#cfe0f5}
+  /* live readout: the place values of the levers that are on, added up. Kept
+     softer than the white goal number above so the two don't compete */
+  .readout{display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;
+    gap:0 8px;margin:12px 0 4px;padding:0 10px;font-weight:800}
+  .readout .sum{display:flex;align-items:baseline;flex-wrap:wrap;justify-content:center;gap:0 6px}
+  .readout .term{font-size:21px;color:#5f7697;transition:color .15s}
+  .readout .term.on{color:#8fc7ff}
+  .readout .op{font-size:16px;color:#5f7697}
+  .readout .eq{font-size:21px;color:#8ea6c7}
+  .readout .num{font-size:40px;line-height:1.2;color:#cfe0f5}
   .readout .num.match{color:var(--on);text-shadow:0 3px 0 #1c8f50}
 
   /* answer buttons (read mode) */
   .answers{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0 0}
   .answers button{
-    font-family:inherit;font-weight:800;font-size:20px;cursor:pointer;border:none;
+    font-weight:800;font-size:20px;cursor:pointer;border:none;
     border-radius:14px;padding:12px 18px;background:var(--panel);color:var(--ink);
     box-shadow:0 5px 0 #aab8d0;transition:transform .08s,box-shadow .08s;
   }
@@ -204,9 +225,10 @@
   @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 
   /* action bar */
-  .bar{display:flex;gap:10px;justify-content:center;margin:18px 0 30px;flex-wrap:wrap}
+  .bar{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;
+    margin:18px 0 calc(30px + env(safe-area-inset-bottom))}
   .btn{
-    font-family:inherit;font-weight:800;font-size:17px;cursor:pointer;border:none;
+    font-weight:800;font-size:17px;cursor:pointer;border:none;
     border-radius:16px;padding:13px 22px;color:#0c1830;
     box-shadow:0 5px 0 rgba(0,0,0,.25);transition:transform .08s,box-shadow .08s,opacity .2s;
   }
@@ -214,7 +236,6 @@
   .btn.check{background:var(--on)}
   .btn.hint{background:var(--gold)}
   .btn.ghost{background:#9fb3cf}
-  .btn[disabled]{opacity:.4;pointer-events:none}
 
   /* win overlay */
   .toast{
@@ -236,11 +257,8 @@
     animation:fall linear forwards}
   @keyframes fall{to{transform:translateY(105vh) rotate(540deg);opacity:.9}}
 
-  /* keyboard focus ring for the tappable guess-mode slots */
-  .slot.pick:focus-visible{outline:3px solid var(--gold);outline-offset:2px;z-index:1}
-
-  /* respect reduced-motion: kill the looping/decorative animations, keep the
-     marble's static landing (the JS skips its drop + confetti separately) */
+  /* respect reduced-motion: kill the looping/decorative animations (the JS
+     skips the marble's roll and the confetti separately) */
   @media (prefers-reduced-motion: reduce){
     *,*::before,*::after{
       animation-duration:.001ms!important;animation-iteration-count:1!important;
@@ -250,53 +268,57 @@
 </style>
 </head>
 <body>
-<header>
-  <div class="logo"><span class="b">Bin</span><span class="k">Kode</span><span class="dot"></span></div>
-  <div class="levelpick">
-    <span>Cifre:</span>
-    <button class="lvlbtn" data-bits="4">4</button>
-    <button class="lvlbtn" data-bits="5">5</button>
-    <button class="lvlbtn" data-bits="6">6</button>
-  </div>
-</header>
+<main id="app">
+  <header>
+    <h1 class="logo" aria-label="BinKode"><span class="b">Bin</span><span class="k">Kode</span><span class="dot"></span></h1>
+    <div class="levelpick">
+      <span>Cifre:</span>
+      <button type="button" class="lvlbtn" data-bits="4" aria-label="4 cifre">4</button>
+      <button type="button" class="lvlbtn" data-bits="5" aria-label="5 cifre">5</button>
+      <button type="button" class="lvlbtn" data-bits="6" aria-label="6 cifre">6</button>
+    </div>
+  </header>
 
-<div class="modes">
-  <button id="modeSet" class="active">Sæt tallet</button>
-  <button id="modeRead">Læs tallet</button>
-  <button id="modeCount">Tæl op</button>
-  <button id="modeGuess">Gæt tallet</button>
-</div>
-
-<label class="previewtoggle" id="previewToggle">
-  <input type="checkbox" id="previewChk" checked>
-  <span>Vis kuglens vej</span>
-</label>
-
-<div class="prompt" id="prompt"></div>
-
-<div class="machine">
-  <div class="board">
-    <div class="levers" id="levers"></div>
-    <div class="run"><svg id="runSvg"></svg></div>
-    <div class="slots" id="slots"></div>
+  <div class="modes">
+    <button type="button" id="modeSet">Sæt tallet</button>
+    <button type="button" id="modeRead">Læs tallet</button>
+    <button type="button" id="modeCount">Tæl op</button>
+    <button type="button" id="modeGuess">Gæt tallet</button>
   </div>
 
-  <div class="readout" id="readout">
-    <span class="eq">=</span>
-    <span class="num" id="liveNum">0</span>
+  <label class="previewtoggle" id="previewToggle">
+    <input type="checkbox" id="previewChk" checked>
+    <span>Vis kuglens vej</span>
+  </label>
+
+  <div class="prompt" id="prompt" aria-live="polite"></div>
+
+  <div class="machine">
+    <div class="board" id="board">
+      <div class="levers" id="levers"></div>
+      <div class="run"><svg id="runSvg" aria-hidden="true"></svg></div>
+      <div class="slots" id="slots"></div>
+      <div class="slabs" id="slabs" aria-hidden="true"></div>
+    </div>
+
+    <div class="readout" id="readout">
+      <span class="sum" id="sum"></span>
+      <span class="eq">=</span>
+      <span class="num" id="liveNum">0</span>
+    </div>
+
+    <div class="answers" id="answers"></div>
   </div>
 
-  <div class="answers" id="answers"></div>
-</div>
+  <div class="bar" id="bar"></div>
+</main>
 
-<div class="bar" id="bar"></div>
-
-<div class="toast" id="toast">
-  <div class="card" id="card">
+<div class="toast" id="toast" role="dialog" aria-modal="true" aria-labelledby="cardTitle">
+  <div class="card">
     <div class="big" id="cardBig">⭐</div>
     <h2 id="cardTitle">Flot!</h2>
     <p id="cardText"></p>
-    <button class="btn check" id="nextBtn">Videre</button>
+    <button type="button" class="btn check" id="nextBtn">Videre</button>
   </div>
 </div>
 
@@ -304,67 +326,69 @@
 (function(){
   // ---- the player picks how many binary digits to practice; it stays put ----
   let bits = 4;              // 4 -> 0..15, 5 -> 0..31, 6 -> 0..63
-  let mode = "set";          // "set" | "read"
+  let mode = "set";          // "set" | "read" | "count" | "guess"
   let target = 0;            // the goal number
   let bitsState = [];        // current lever states (0/1), index 0 = MSB
-  let locked = false;        // during win animation
+  let locked = false;        // while the win card is up
   let preview = true;        // show the marble's path through the tree
+  let hintBit = -1;          // lever being pointed out by Hjælp, or -1
+  let answerSet = [];        // Læs tallet: the four choices
   let countVal = 0;          // Tæl op: current counter value
   let secret = 0;            // Gæt tallet: the hidden number
   let gLo = 0, gHi = 0;      // Gæt tallet: surviving search range
   let lastGuess = null;      // Gæt tallet: last guessed slot
+  let guesses = 0;           // Gæt tallet: guesses used this round
+  let cand = null;           // Gæt tallet: slot under the finger / arrow keys
   let guessOver = false;     // Gæt tallet: round finished
+  let shownBits = null;      // lever states the marble last rolled for
+  let hintTimer, winTimer, marbleRaf = 0;
+
+  // tree geometry in px; the lever column and the cups read it from CSS
+  const TOP_Y = 24, ROW_H = 48, CUP_H = 22;
 
   const $ = id => document.getElementById(id);
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  const leversEl=$("levers"), slotsEl=$("slots"), svg=$("runSvg"),
-        liveNum=$("liveNum"), promptEl=$("prompt"), answersEl=$("answers"),
-        barEl=$("bar"), toast=$("toast");
+  const app=$("app"), leversEl=$("levers"), slotsEl=$("slots"), slabsEl=$("slabs"),
+        svg=$("runSvg"), sumEl=$("sum"), liveNum=$("liveNum"), promptEl=$("prompt"),
+        answersEl=$("answers"), barEl=$("bar"), toast=$("toast"), nextBtn=$("nextBtn");
+  $("board").style.cssText=`--top-y:${TOP_Y}px;--row-h:${ROW_H}px;--cup-h:${CUP_H}px`;
 
-  const bitsCount = ()=>bits;
-  const maxVal = ()=> (1<<bitsCount())-1;
+  const maxVal = ()=> (1<<bits)-1;
   // place value for lever at index i (index 0 is highest)
-  const place = i => 1 << (bitsCount()-1-i);
-
-  function currentValue(){
-    return bitsState.reduce((s,b,i)=> s + (b?place(i):0), 0);
+  const place = i => 1 << (bits-1-i);
+  const bitOf = (v,i) => (v>>(bits-1-i))&1;
+  const currentValue = ()=> bitsState.reduce((s,b,i)=> s + (b?place(i):0), 0);
+  const setBitsTo = v => { bitsState = Array.from({length:bits},(_,i)=>bitOf(v,i)); };
+  // 1..max, never 0 (so there is always something to do) and never `avoid`
+  function randomNumber(avoid){
+    let v;
+    do v = 1 + Math.floor(Math.random()*maxVal()); while(v===avoid);
+    return v;
   }
+  function el(tag,cls){ const e=document.createElement(tag); e.className=cls; return e; }
 
   // ---------- build a new round ----------
-  function newRound(keepTarget){
+  function newRound(){
     locked=false;
-    clearTimeout(winTimer);
-    clearTimeout(hintTimer); hintBit=-1;
-    bitsState = Array(bitsCount()).fill(0);
-    if(!keepTarget){
-      // avoid 0 so there's always something to do
-      target = 1 + Math.floor(Math.random()*maxVal());
-    }
-    if(mode==="read"){
-      // bits are shown set to target; kid reads value
-      for(let i=0;i<bitsCount();i++) bitsState[i] = (target>>(bitsCount()-1-i))&1;
-    }
-    if(mode==="count"){
-      // start counting from 0; levers mirror the counter
-      countVal = keepTarget ? countVal : 0;
-      setBitsTo(countVal);
-    }
+    clearTimeout(winTimer); clearTimeout(hintTimer);
+    hintBit=-1; answerSet=[]; shownBits=null;
+    target = randomNumber(target);
+    // Læs tallet shows the levers set to the target; the kid reads the value
+    setBitsTo(mode==="read" ? target : 0);
+    countVal = 0;
     if(mode==="guess"){
-      // secret number to find; full range still alive
-      secret = 1 + Math.floor(Math.random()*maxVal());
-      gLo = 0; gHi = maxVal(); guessOver=false; lastGuess=null;
-      bitsState = Array(bitsCount()).fill(0);
+      secret = randomNumber(secret);
+      gLo=0; gHi=maxVal(); guessOver=false; lastGuess=null; guesses=0; cand=null;
     }
     render();
   }
-  function setBitsTo(v){
-    for(let i=0;i<bitsCount();i++) bitsState[i] = (v>>(bitsCount()-1-i))&1;
-  }
 
   // ---------- render everything ----------
+  // Controls that can hold keyboard focus (levers, the slot row, the action
+  // bar, the answers) are updated in place, not rebuilt, so focus stays put.
   function render(){
     buildLevers();
-    $("previewToggle").style.display = (mode==="guess") ? "none" : "flex";
+    $("previewToggle").style.visibility = (mode==="guess") ? "hidden" : "visible";
     buildSlots();
     buildRun();
     buildPrompt();
@@ -374,50 +398,85 @@
   }
 
   function buildLevers(){
-    leversEl.innerHTML="";
-    for(let i=0;i<bitsCount();i++){
-      const wrap=document.createElement("div"); wrap.className="bit";
-      const b=document.createElement("button");
-      b.className="lever"+(bitsState[i]?" on":"")+(hintBit===i?" hint":"");
-      b.innerHTML=`<span class="pow">${place(i)}</span><span class="val">${bitsState[i]?1:0}</span>`;
-      if(mode==="set"){
-        b.onclick=()=>{ if(locked)return; bitsState[i]^=1; render(); };
-      }else{
-        b.disabled=true; b.style.cursor="default";
+    if(leversEl.children.length!==bits){
+      leversEl.innerHTML="";
+      for(let i=0;i<bits;i++){
+        const wrap=el("div","bit");
+        const pow=el("span","pow"); pow.textContent=place(i); pow.setAttribute("aria-hidden","true");
+        const b=el("button","lever"); b.type="button";
+        b.setAttribute("aria-label","Håndtag "+place(i));
+        b.appendChild(el("span","knob"));
+        b.onclick=()=>{ if(locked||mode!=="set")return; bitsState[i]^=1; render(); };
+        wrap.append(pow,b);
+        leversEl.appendChild(wrap);
       }
-      wrap.appendChild(b);
-      leversEl.appendChild(wrap);
     }
+    leversEl.classList.toggle("idle", mode==="guess");
+    leversEl.querySelectorAll(".lever").forEach((b,i)=>{
+      b.classList.toggle("on", !!bitsState[i]);
+      b.classList.toggle("hint", hintBit===i);
+      b.setAttribute("aria-pressed", bitsState[i]?"true":"false");
+      b.disabled = mode!=="set";
+      b.firstChild.textContent = bitsState[i];
+    });
   }
 
   function buildSlots(){
-    slotsEl.innerHTML="";
-    slotsEl.classList.toggle("dense", bitsCount()>=5);
-    slotsEl.classList.toggle("readmode", mode==="read");
-    slotsEl.classList.toggle("guessmode", mode==="guess");
-    const v=currentValue();
-    for(let n=0;n<=maxVal();n++){
-      const s=document.createElement("div");
-      s.className="slot";
-      if(mode!=="guess" && n===v) s.classList.add("lit");
-      if(mode==="set" && n===target) s.classList.add("goal");
-      if(mode==="guess"){
-        // dim everything outside the surviving range
-        if(n<gLo || n>gHi) s.classList.add("dead");
-        if(n===lastGuess) s.classList.add(guessOver?"lit":"miss");
-        if(guessOver && n===secret) s.classList.add("lit");
-        if(!guessOver && n>=gLo && n<=gHi){
-          s.classList.add("pick");
-          // keyboard + screen-reader operable (not just a clickable div)
-          s.setAttribute("role","button");
-          s.setAttribute("tabindex","0");
-          s.setAttribute("aria-label","Gæt "+n);
-          s.onclick=()=>guessSlot(n);
-          s.onkeydown=(e)=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); guessSlot(n); } };
-        }
+    const dense=bits>=5, guess=mode==="guess", max=maxVal(), v=currentValue();
+    slotsEl.classList.toggle("dense", dense);
+    slotsEl.classList.toggle("guessmode", guess);
+    slotsEl.innerHTML=""; slabsEl.innerHTML="";
+
+    // the one slot state that stands out, if any
+    const stateOf = n => {
+      if(guess){
+        if(guessOver) return n===secret ? "lit" : "";
+        if(n===cand) return "cand";
+        return n===lastGuess ? "miss" : "";
       }
-      s.setAttribute("data-n", n);
+      if(n===v) return "lit";
+      return (mode==="set" && n===target) ? "goal" : "";
+    };
+    const special=[];
+    for(let n=0;n<=max;n++){
+      const s=el("div","slot"), st=stateOf(n);
+      if(st){ s.classList.add(st); special.push([n,st]); }
+      if(guess && (n<gLo || n>gHi)) s.classList.add("dead");
       slotsEl.appendChild(s);
+    }
+
+    // guess mode: the row is a single slider-like control
+    if(guess && !guessOver){
+      slotsEl.tabIndex=0;
+      slotsEl.setAttribute("role","slider");
+      slotsEl.setAttribute("aria-label","Gæt et tal");
+      slotsEl.setAttribute("aria-valuemin",gLo);
+      slotsEl.setAttribute("aria-valuemax",gHi);
+      slotsEl.setAttribute("aria-valuenow",cand ?? ((gLo+gHi)>>1));
+    }else{
+      ["tabindex","role","aria-label","aria-valuemin","aria-valuemax","aria-valuenow"]
+        .forEach(a=>slotsEl.removeAttribute(a));
+    }
+
+    // numbers under the cups. Læs tallet shows none: reading the value is the
+    // question. With many slots only the ones that matter get a number.
+    if(mode==="read") return;
+    const rank={lit:0, cand:0, goal:1, miss:2};
+    special.sort((a,b)=>rank[a[1]]-rank[b[1]]);
+    let rest=[];
+    if(!dense) rest=Array.from({length:max+1},(_,n)=>n);
+    else if(guess && !guessOver) rest=[gLo,gHi];
+    const W=slotsEl.clientWidth, placed=new Map();
+    for(const [n,st] of [...special, ...rest.map(n=>[n,""])]){
+      if(placed.has(n)) continue;
+      const x=Math.min(W-12, Math.max(12, (n+.5)/(max+1)*W));
+      if(dense && [...placed.values()].some(px=>Math.abs(px-x)<26)) continue;
+      placed.set(n,x);
+      const l=el("span","slab"+(st?" "+st:""));
+      if(guess && !st && (n<gLo || n>gHi)) l.classList.add("dead");
+      l.textContent=n;
+      l.style.left=`clamp(12px, ${(n+.5)/(max+1)*100}%, calc(100% - 12px))`;
+      slabsEl.appendChild(l);
     }
   }
 
@@ -425,102 +484,113 @@
   // Every fork shows both branches. The ball starts at the top spanning
   // [0..max]; at depth i, bit i (MSB first) halves the range: 0 -> lower
   // half (left), 1 -> upper half (right). Leaves line up 1:1 with the slots.
-  // "Preview" highlights the path the current levers take (and the marble).
+  // One path through it is highlighted: the one the levers take (with the
+  // marble, when "preview" is on), or in guess mode the one to the candidate.
+  const MARBLE_GRAD=`<defs><radialGradient id="marbleGrad" cx="35%" cy="30%" r="75%">
+    <stop offset="0" stop-color="#ffc2bb"/><stop offset=".45" stop-color="#ff3b30"/>
+    <stop offset="1" stop-color="#a31a13"/></radialGradient></defs>`;
   function buildRun(){
-    const n=bitsCount();
+    cancelAnimationFrame(marbleRaf);
+    const n=bits, max=maxVal(), guess=mode==="guess";
     // Match the viewBox width to the SVG's real pixel width so the drawing is
     // never stretched horizontally — circles and the marble stay round. Height
     // is driven from the same px scale (1 unit = 1px), so no vertical stretch.
-    const H=26+n*40+16;
-    const W=Math.round(svg.clientWidth) || 1000;
+    const W=Math.round(svg.clientWidth) || 300;
+    const leafY=TOP_Y+n*ROW_H, H=leafY+12;
     svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
     svg.style.height=H+"px";
-    const topY=16, rowH=40;
-    const cx=(lo,hi)=> ((lo+hi+1)/2) / (maxVal()+1) * W;
+    const cx=(lo,hi)=> ((lo+hi+1)/2) / (max+1) * W;
+    // nodes shrink where a row gets crowded
+    const radius=depth=> Math.min(4, Math.max(1.5, W/(1<<depth)*0.3));
 
-    // which branch the levers take at each depth (for preview + marble)
-    const takenBit = i => bitsState[i];
+    const pathVal = guess ? cand : (preview ? currentValue() : null);
+    const hasPath = pathVal!=null;
+    const pathCls = guess ? " cand" : " taken";
+    const dot=(node,y,depth)=>
+      `<circle class="node${node.onPath?pathCls:""}" cx="${node.x}" cy="${y}" r="${radius(depth)}"/>`;
 
-    let edges="", nodes="", labels="";
-    // BFS over the whole tree, tracking which nodes lie on the taken path
-    // level 0: one node covering the full range, on-path = true
-    let level=[{lo:0, hi:maxVal(), x:cx(0,maxVal()), onPath:mode!=="guess"}];
-    const pathPts=[[level[0].x, topY]];
+    let edges="", pathEdges="", nodes="", guides="";
+    // walk the tree level by level, tracking which node lies on the path and
+    // which lies on the way to the target (for the hint)
+    let level=[{lo:0, hi:max, x:W/2, onPath:hasPath, onTarget:hintBit>=0}];
+    const pts=[[W/2, TOP_Y]];
 
     for(let depth=0; depth<n; depth++){
-      const y=topY+depth*rowH;
-      const childY=topY+(depth+1)*rowH;
+      const y=TOP_Y+depth*ROW_H, childY=y+ROW_H;
       const next=[];
-      // place-value label once per depth, near the leftmost node
-      labels+=`<text class="forklabel" x="6" y="${y+4}" text-anchor="start">${place(depth)}</text>`;
-
       for(const node of level){
         const mid=(node.lo+node.hi+1)/2;
-        const lo={lo:node.lo, hi:mid-1, x:cx(node.lo,mid-1)};
-        const hi={lo:mid,      hi:node.hi, x:cx(mid,node.hi)};
-
-        // is this node on the previewed path, and which way does it go?
-        const goRight = takenBit(depth)===1;
-        const loOn = preview && node.onPath && !goRight;
-        const hiOn = preview && node.onPath &&  goRight;
-        const loHint = hintBit===depth && node.onPath && wantedBit(depth)===0;
-        const hiHint = hintBit===depth && node.onPath && wantedBit(depth)===1;
-
-        // guess mode: a branch is "alive" if its range overlaps [gLo,gHi]
-        const guess = (mode==="guess");
-        const loAlive = guess && lo.hi>=gLo && lo.lo<=gHi;
-        const hiAlive = guess && hi.hi>=gLo && hi.lo<=gHi;
-        const loDead  = guess && !loAlive;
-        const hiDead  = guess && !hiAlive;
-
-        const loCls=`edge${loOn?" taken":""}${loHint?" hintpath":""}${loAlive?" alive":""}${loDead?" dead":""}`;
-        const hiCls=`edge${hiOn?" taken":""}${hiHint?" hintpath":""}${hiAlive?" alive":""}${hiDead?" dead":""}`;
-        // control point level with the parent (at the child's x): the edge
-        // sweeps OUT sideways first, then drops straight down into the child
-        edges+=`<path class="${loCls}" d="M ${node.x} ${y} Q ${lo.x} ${y}, ${lo.x} ${childY}"/>`;
-        edges+=`<path class="${hiCls}" d="M ${node.x} ${y} Q ${hi.x} ${y}, ${hi.x} ${childY}"/>`;
-        nodes+=`<circle class="node${preview&&node.onPath?" onpath":""}" cx="${node.x}" cy="${y}" r="4"/>`;
-
-        lo.onPath = preview && node.onPath && !goRight;
-        hi.onPath = preview && node.onPath &&  goRight;
-        next.push(lo, hi);
+        const kids=[{lo:node.lo, hi:mid-1}, {lo:mid, hi:node.hi}];
+        kids.forEach((kid,side)=>{
+          kid.x=cx(kid.lo,kid.hi);
+          kid.onPath = node.onPath && bitOf(pathVal,depth)===side;
+          kid.onTarget = node.onTarget && bitOf(target,depth)===side;
+          let cls="edge";
+          // guess mode: a branch is "alive" if its range overlaps [gLo,gHi]
+          if(guess) cls += (kid.hi>=gLo && kid.lo<=gHi) ? " alive" : " dead";
+          if(kid.onPath) cls+=pathCls;
+          if(kid.onTarget && hintBit===depth) cls+=" hintpath";
+          // control point level with the parent (at the child's x): the edge
+          // sweeps OUT sideways first, then drops straight down into the child
+          const path=`<path class="${cls}" d="M ${node.x} ${y} Q ${kid.x} ${y}, ${kid.x} ${childY}"/>`;
+          if(cls==="edge" || cls==="edge alive" || cls==="edge dead") edges+=path; else pathEdges+=path;
+          next.push(kid);
+        });
+        nodes+=dot(node,y,depth);
+        if(node.onPath && !guess){
+          guides+=`<line class="rowguide${hintBit===depth?" hint":""}" x1="0" y1="${y}" x2="${node.x-7}" y2="${y}"/>`;
+        }
       }
-      // record the on-path node at the next level for the marble
-      const onNext = next.find(c=>c.onPath);
-      if(onNext) pathPts.push([onNext.x, childY]);
+      const onNext=next.find(k=>k.onPath);
+      if(onNext) pts.push([onNext.x, childY]);
       level=next;
     }
-    // leaf nodes (one per slot)
-    const leafY=topY+n*rowH;
-    for(const leaf of level){
-      nodes+=`<circle class="node${preview&&leaf.onPath?" onpath":""}" cx="${leaf.x}" cy="${leafY}" r="4"/>`;
-    }
+    for(const leaf of level) nodes+=dot(leaf,leafY,n);
 
-    // marble: only shown when preview is on; parks at the landing leaf
+    // marble: parks in the cup under its leaf
+    const showMarble = hasPath && !guess;
+    const cupY=H+CUP_H/2;
     let marble="";
-    if(preview && mode!=="guess"){
-      const end=pathPts[pathPts.length-1];
-      const start=pathPts[0];
-      marble=`<circle class="marble" cx="${start[0]}" cy="${start[1]}" r="9" transform="translate(${end[0]-start[0]},${end[1]-start[1]})"/>`;
+    if(showMarble){
+      const r=Math.min(9, Math.max(4.5, W/(max+1)*0.45));
+      marble=`<circle class="marble" fill="url(#marbleGrad)" cx="${pts[n][0]}" cy="${cupY}" r="${r}"/>`;
     }
+    svg.innerHTML=MARBLE_GRAD+guides+edges+pathEdges+nodes+marble;
 
-    svg.innerHTML=edges+nodes+labels+marble;
-    lastPath=pathPts;
-    if(preview && mode!=="guess") animateMarble();
+    // roll from the highest fork whose lever changed; from the top on a new
+    // round; not at all when the levers are as the marble last saw them
+    let from=0;
+    if(shownBits && shownBits.length===n) from=bitsState.findIndex((b,i)=>b!==shownBits[i]);
+    shownBits = showMarble ? bitsState.slice() : null;
+    if(showMarble && from>=0) rollMarble(pts, from, cupY);
   }
-  function wantedBit(i){ return (target>>(bitsCount()-1-i))&1; }
-  let lastPath=[];
 
-  // drop the marble down through the forks it actually takes
-  function animateMarble(){
-    if(reduceMotion.matches)return;   // marble already parked at its leaf
+  // roll the marble along the rails from fork `from` down into its cup
+  function rollMarble(pts, from, cupY){
+    if(reduceMotion.matches) return;   // marble already parked in its cup
     const ball=svg.querySelector(".marble");
-    if(!ball||lastPath.length<2)return;
-    const o=lastPath[0];
-    const frames=lastPath.map(p=>({transform:`translate(${p[0]-o[0]}px,${p[1]-o[1]}px)`}));
-    try{
-      ball.animate(frames,{duration:90*lastPath.length,easing:"ease-in",fill:"forwards"});
-    }catch(e){/* older browsers: static landing is fine */}
+    let d=`M ${pts[from][0]} ${pts[from][1]}`;
+    for(let k=from;k<pts.length-1;k++){
+      d+=` Q ${pts[k+1][0]} ${pts[k][1]}, ${pts[k+1][0]} ${pts[k+1][1]}`;
+    }
+    d+=` L ${pts[pts.length-1][0]} ${cupY}`;
+    const track=document.createElementNS("http://www.w3.org/2000/svg","path");
+    track.setAttribute("d",d);
+    track.setAttribute("fill","none");
+    svg.appendChild(track);
+    const len=track.getTotalLength();
+    const dur=160+130*(pts.length-from), t0=performance.now();
+    const step=now=>{
+      const t=Math.min(1,(now-t0)/dur);
+      const p=track.getPointAtLength(len*t*(0.5+0.5*t));   // picks up speed
+      ball.setAttribute("cx",p.x); ball.setAttribute("cy",p.y);
+      if(t<1){ marbleRaf=requestAnimationFrame(step); return; }
+      // settle into the cup with a small bounce
+      ball.animate(
+        [0,-5,0,-2,0].map(y=>({transform:`translateY(${y}px)`})),
+        {duration:280,easing:"ease-out"});
+    };
+    step(t0);
   }
 
   function buildPrompt(){
@@ -531,83 +601,124 @@
       promptEl.innerHTML=`<div class="label">Hvilket tal er det?</div>
         <div class="target small">Tryk på det rigtige</div>`;
     }else if(mode==="count"){
-      // no big number here — the "= N" readout below the board is the value,
+      // no big number here — the readout below the board is the value,
       // so we don't show it twice
       promptEl.innerHTML=`<div class="label">Tryk +1 og se hvad der sker</div>`;
     }else if(mode==="guess"){
-      let msg;
-      if(guessOver){ msg=`Tallet var ${secret}!`; }
+      let label=`Jeg tænker på et tal mellem ${gLo} og ${gHi}`, msg;
+      if(guessOver){ label="Du fandt det!"; msg=`Tallet var ${secret}!`; }
+      else if(cand!==null){ msg=`${cand}?`; }
       else if(lastGuess===null){ msg="Gæt et tal"; }
       else if(lastGuess<secret){ msg="Højere ↑"; }
       else { msg="Lavere ↓"; }
-      promptEl.innerHTML=`<div class="label">Jeg tænker på et tal mellem ${gLo} og ${gHi}</div>
+      promptEl.innerHTML=`<div class="label">${label}</div>
         <div class="target small">${msg}</div>`;
     }
   }
 
   // read mode: four answer choices
-  let answerSet=[];
   function buildAnswers(){
-    answersEl.innerHTML="";
-    if(mode!=="read"){ answersEl.style.display="none"; return; }
+    if(mode!=="read"){ answersEl.style.display="none"; answersEl.innerHTML=""; return; }
     answersEl.style.display="flex";
-    if(!answerSet.length || answerSet.indexOf(target)<0){
-      const set=new Set([target]);
-      while(set.size<4){
-        let d=target + (Math.floor(Math.random()*9)-4);
-        if(d<0||d>maxVal()||d===target) continue;
-        set.add(d);
-      }
-      answerSet=[...set].sort((a,b)=>a-b);
+    if(answerSet.length) return;
+    const set=new Set([target]);
+    while(set.size<4){
+      const d=target + (Math.floor(Math.random()*9)-4);
+      if(d<0||d>maxVal()) continue;
+      set.add(d);
     }
+    answerSet=[...set].sort((a,b)=>a-b);
+    answersEl.innerHTML="";
     answerSet.forEach(v=>{
-      const b=document.createElement("button");
-      b.textContent=v;
-      b.onclick=()=>{
+      const b=mk(v,"",()=>{
         if(locked)return;
         if(v===target){ win(); }
         else { b.classList.add("wrong"); setTimeout(()=>b.classList.remove("wrong"),300);}
-      };
+      });
       answersEl.appendChild(b);
     });
   }
 
   function buildBar(){
+    if(barEl.dataset.mode===mode) return;
+    barEl.dataset.mode=mode;
     barEl.innerHTML="";
     if(mode==="set"){
-      const check=mk("Tjek","btn check",()=>{
+      barEl.appendChild(mk("Tjek","btn check",()=>{
+        if(locked)return;
         if(currentValue()===target) win();
         else nudge();
-      });
-      const hint=mk("Hjælp","btn hint",giveHint);
-      barEl.appendChild(check); barEl.appendChild(hint);
-      barEl.appendChild(mk("Nyt tal","btn ghost",()=>{answerSet=[];hintBit=-1;newRound(false);}));
+      }));
+      barEl.appendChild(mk("Hjælp","btn hint",giveHint));
+      barEl.appendChild(mk("Nyt tal","btn ghost",newRound));
     }else if(mode==="read"){
       barEl.appendChild(mk("Hjælp","btn hint",giveHintRead));
-      barEl.appendChild(mk("Nyt tal","btn ghost",()=>{answerSet=[];hintBit=-1;newRound(false);}));
+      barEl.appendChild(mk("Nyt tal","btn ghost",newRound));
     }else if(mode==="count"){
-      const minus=mk("−1","btn ghost",()=>step(-1));
-      const plus=mk("+1","btn check",()=>step(1));
-      plus.classList.add("big-step");
-      barEl.appendChild(minus); barEl.appendChild(plus);
-      barEl.appendChild(mk("Nulstil","btn ghost",()=>{countVal=0;setBitsTo(0);render();}));
+      barEl.appendChild(mk("−1","btn ghost",()=>step(-1)));
+      barEl.appendChild(mk("+1","btn check",()=>step(1)));
+      barEl.appendChild(mk("Nulstil","btn ghost",()=>step(-countVal)));
     }else if(mode==="guess"){
-      barEl.appendChild(mk("Nyt spil","btn check",()=>newRound(false)));
+      barEl.appendChild(mk("Nyt spil","btn check",newRound));
     }
+  }
+  function mk(txt,cls,fn){
+    const b=el("button",cls); b.type="button"; b.textContent=txt; b.onclick=()=>fn(); return b;
   }
   function step(d){
     countVal = (countVal + d + (maxVal()+1)) % (maxVal()+1);
     setBitsTo(countVal);
     render();
   }
+
   // ---------- Gæt tallet: binary search ----------
+  const canGuess = ()=> mode==="guess" && !guessOver && !locked;
+  const inRange = n => n>=gLo && n<=gHi;
+  const clampToRange = n => Math.min(gHi, Math.max(gLo, n));
+  function slotAt(clientX){
+    const r=slotsEl.getBoundingClientRect();
+    return Math.floor((clientX-r.left)/r.width*(maxVal()+1));
+  }
+  function setCand(n){
+    if(n===cand) return;
+    cand=n;
+    render();
+  }
+  // press and slide along the cups to pick, let go to guess
+  let scrubbing=false;
+  slotsEl.onpointerdown=e=>{
+    if(!canGuess() || !inRange(slotAt(e.clientX))) return;
+    scrubbing=true;
+    slotsEl.setPointerCapture(e.pointerId);
+    setCand(slotAt(e.clientX));
+  };
+  slotsEl.onpointermove=e=>{ if(scrubbing) setCand(clampToRange(slotAt(e.clientX))); };
+  slotsEl.onpointerup=()=>{ if(scrubbing){ scrubbing=false; guessSlot(cand); } };
+  slotsEl.onpointercancel=()=>{ scrubbing=false; setCand(null); };
+  // arrow keys move the candidate (starting in the middle), Enter guesses it
+  slotsEl.onkeydown=e=>{
+    if(!canGuess()) return;
+    const start=(gLo+gHi)>>1;
+    const moves={ArrowLeft:-1, ArrowDown:-1, ArrowRight:1, ArrowUp:1};
+    if(e.key in moves) setCand(cand===null ? start : clampToRange(cand+moves[e.key]));
+    else if(e.key==="Home") setCand(gLo);
+    else if(e.key==="End") setCand(gHi);
+    else if(e.key==="Enter" || e.key===" ") guessSlot(cand ?? start);
+    else return;
+    e.preventDefault();
+  };
   function guessSlot(n){
-    if(guessOver)return;
+    cand=null;
     lastGuess=n;
+    guesses++;
     if(n===secret){
       guessOver=true;
       render();
-      winTimer=setTimeout(()=>winGuess(n),350);
+      const used=guesses;
+      winTimer=setTimeout(()=>showCard("🎯",
+        `Du fandt tallet ${n} på ${used} gæt. `+
+          (used<=bits ? "Flot halveret!" : `Kan du klare det på ${bits}?`),
+        "Spil igen"),350);
       return;
     }
     // collapse the surviving range like binary search
@@ -615,40 +726,27 @@
     else         gHi=Math.min(gHi, n-1);
     render();
   }
-  let winTimer;
-  function winGuess(found){
-    locked=true;
-    confetti();
-    $("cardBig").textContent="🎯";
-    $("cardTitle").textContent=PRAISE[Math.floor(Math.random()*PRAISE.length)];
-    $("cardText").textContent=`Du fandt tallet ${found}.`;
-    $("nextBtn").textContent="Spil igen";
-    toast.classList.add("show");
-    $("nextBtn").onclick=()=>{ toast.classList.remove("show"); newRound(false); };
-  }
-  function mk(txt,cls,fn){const b=document.createElement("button");b.className=cls;b.textContent=txt;b.onclick=fn;return b;}
 
   function updateLive(){
     const v=currentValue();
+    // hide the running number where it would give away the answer
+    $("readout").style.display = (mode==="set" || mode==="count") ? "flex" : "none";
+    sumEl.innerHTML = bitsState
+      .map((b,i)=>`<span class="term${b?" on":""}">${b?place(i):0}</span>`)
+      .join(`<span class="op">+</span>`);
     liveNum.textContent=v;
     liveNum.classList.toggle("match", mode==="set" && v===target);
-    // hide the running number where it would give away the answer
-    const showReadout = (mode==="set" || mode==="count");
-    $("readout").style.display = showReadout ? "flex" : "none";
   }
 
   // ---------- hints ----------
-  let hintBit=-1, hintTimer;
   function giveHint(){
     // find a bit that's wrong vs target and flag it
-    for(let i=0;i<bitsCount();i++){
-      const want=(target>>(bitsCount()-1-i))&1;
-      if(bitsState[i]!==want){ flagHint(i); return; }
-    }
+    const i=bitsState.findIndex((b,k)=>b!==bitOf(target,k));
+    if(i>=0) flagHint(i);
   }
   function giveHintRead(){
     // highlight the highest set bit's place value as a clue
-    for(let i=0;i<bitsCount();i++) if(bitsState[i]){ flagHint(i); return; }
+    flagHint(bitsState.indexOf(1));
   }
   function flagHint(i){
     hintBit=i;
@@ -668,29 +766,31 @@
   // ---------- winning ----------
   const PRAISE=["Flot!","Sådan!","Super!","Perfekt!","Dygtig!"];
   function win(){
+    showCard("⭐", mode==="set" ? `Du lavede tallet ${target}.` : `Ja! Det var ${target}.`, "Videre");
+  }
+  // the card takes over: the game behind it can't be reached until Next
+  function showCard(big,text,next){
     locked=true;
     confetti();
-    $("cardBig").textContent="⭐";
+    $("cardBig").textContent=big;
     $("cardTitle").textContent=PRAISE[Math.floor(Math.random()*PRAISE.length)];
-    $("cardText").textContent = mode==="set"
-      ? `Du lavede tallet ${target}.`
-      : `Ja! Det var ${target}.`;
-    $("nextBtn").textContent = "Videre";
-
+    $("cardText").textContent=text;
+    nextBtn.textContent=next;
     toast.classList.add("show");
-    $("nextBtn").onclick=()=>{
-      toast.classList.remove("show");
-      answerSet=[]; hintBit=-1;
-      newRound(false);
-    };
+    app.inert=true;
+    nextBtn.focus();
   }
+  nextBtn.onclick=()=>{
+    toast.classList.remove("show");
+    app.inert=false;
+    newRound();
+  };
 
   function confetti(){
     if(reduceMotion.matches)return;   // skip the falling pieces for reduced motion
     const cols=["#ff3b30","#2e9bff","#3ddc84","#ffcd2e","#b06bff"];
     for(let i=0;i<26;i++){
-      const c=document.createElement("div");
-      c.className="confetti";
+      const c=el("div","confetti");
       c.style.left=Math.random()*100+"vw";
       c.style.background=cols[i%cols.length];
       c.style.animationDuration=(0.9+Math.random()*0.8)+"s";
@@ -702,40 +802,42 @@
 
   // ---------- mode switch ----------
   const MODES={modeSet:"set", modeRead:"read", modeCount:"count", modeGuess:"guess"};
+  function markActive(b,on){
+    b.classList.toggle("active",on);
+    b.setAttribute("aria-pressed",on?"true":"false");
+  }
+  const setActive = ()=> Object.keys(MODES).forEach(id=>markActive($(id), mode===MODES[id]));
   Object.keys(MODES).forEach(id=>{
     $(id).onclick=()=>{
-      const m=MODES[id];
-      if(mode===m)return;
-      mode=m; setActive(); answerSet=[]; hintBit=-1; newRound(false);
+      if(mode===MODES[id])return;
+      mode=MODES[id]; setActive(); newRound();
     };
   });
-  function setActive(){
-    Object.keys(MODES).forEach(id=>$(id).classList.toggle("active",mode===MODES[id]));
-  }
+  setActive();
 
   $("previewChk").onchange=(e)=>{ preview=e.target.checked; buildRun(); };
 
   // ---------- level picker (manual, stays put) ----------
-  function setLevelButtons(){
-    document.querySelectorAll(".lvlbtn").forEach(b=>{
-      b.classList.toggle("active", +b.dataset.bits===bits);
-    });
-  }
-  document.querySelectorAll(".lvlbtn").forEach(b=>{
+  const levelButtons=[...document.querySelectorAll(".lvlbtn")];
+  const setLevelButtons = ()=> levelButtons.forEach(b=>markActive(b, +b.dataset.bits===bits));
+  levelButtons.forEach(b=>{
     b.onclick=()=>{
       const nb=+b.dataset.bits;
       if(nb===bits)return;
-      bits=nb; setLevelButtons(); answerSet=[]; hintBit=-1; newRound(false);
+      bits=nb; setLevelButtons(); newRound();
     };
   });
   setLevelButtons();
 
-  // re-fit the tree when the viewport width changes (keeps circles round)
+  // re-fit the tree and the slot numbers when the viewport width changes
   let resizeT;
-  window.addEventListener("resize",()=>{ clearTimeout(resizeT); resizeT=setTimeout(buildRun,120); });
+  window.addEventListener("resize",()=>{
+    clearTimeout(resizeT);
+    resizeT=setTimeout(()=>{ buildSlots(); buildRun(); },120);
+  });
 
   // go
-  newRound(false);
+  newRound();
 })();
 
 // ---- PWA: register service worker (works when served over http/https) ----
@@ -744,7 +846,6 @@ if("serviceWorker" in navigator){
     navigator.serviceWorker.register("sw.js").catch(()=>{});
   });
 }
-
 </script>
 </body>
 </html>
