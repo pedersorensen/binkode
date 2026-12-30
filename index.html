@@ -264,7 +264,7 @@
 
   /* action bar */
   .bar{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;
-    margin:18px 0 calc(30px + env(safe-area-inset-bottom))}
+    margin:18px 0 calc(96px + env(safe-area-inset-bottom))}
   .btn{
     font-weight:800;font-size:17px;cursor:pointer;border:none;
     border-radius:16px;padding:13px 22px;color:#0c1830;
@@ -296,6 +296,18 @@
   .confetti{position:fixed;top:-10px;width:9px;height:14px;border-radius:2px;z-index:25;
     animation:fall linear forwards}
   @keyframes fall{to{transform:translateY(105vh) rotate(540deg);opacity:.9}}
+
+  /* short screens (a phone browser with its bars showing): the prompt goes
+     on one line and the margins shrink, so 4 digits fits without scrolling */
+  @media (max-height:780px){
+    header{padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:2px}
+    .prompt{min-height:0;margin:6px 0;display:flex;flex-wrap:wrap;
+      align-items:baseline;justify-content:center;gap:0 10px}
+    .prompt .target{font-size:44px}
+    .prompt .target.small{font-size:26px}
+    .readout{margin-top:6px}
+    .bar{margin-top:10px}
+  }
 
   /* respect reduced-motion: kill the looping/decorative animations (the JS
      skips the marble's roll and the confetti separately) */
