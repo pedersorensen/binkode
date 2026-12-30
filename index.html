@@ -311,15 +311,6 @@
     .readout{margin-top:6px}
     .bar{margin-top:10px}
   }
-
-  /* respect reduced-motion: kill the looping/decorative animations (the JS
-     skips the marble's roll and the confetti separately) */
-  @media (prefers-reduced-motion: reduce){
-    *,*::before,*::after{
-      animation-duration:.001ms!important;animation-iteration-count:1!important;
-      transition-duration:.001ms!important;scroll-behavior:auto!important;
-    }
-  }
 </style>
 </head>
 <body>
@@ -414,7 +405,6 @@
   const GATE_TILT = 30;      // degrees a gate's flap tips off level
 
   const $ = id => document.getElementById(id);
-  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const app=$("app"), leversEl=$("levers"), slotsEl=$("slots"), slabsEl=$("slabs"),
         svg=$("runSvg"), sumEl=$("sum"), liveNum=$("liveNum"), promptEl=$("prompt"),
         answersEl=$("answers"), barEl=$("bar"), toast=$("toast"), nextBtn=$("nextBtn");
@@ -653,7 +643,7 @@
       `<g class="glow${guess?" cand":""}">${pathRails}${pathCores}</g>`+hints+nodes+marble;
 
     // every gate in a row tips over when that row's lever flips
-    if(!reduceMotion.matches && gateBits.length===n){
+    if(gateBits.length===n){
       bitsState.forEach((b,d)=>{
         if(b===gateBits[d]) return;
         const to=b?GATE_TILT:-GATE_TILT;
@@ -670,7 +660,7 @@
     let from=0;
     if(shownBits && shownBits.length===n) from=bitsState.findIndex((b,i)=>b!==shownBits[i]);
     shownBits = showMarble ? bitsState.slice() : null;
-    if(showMarble && from>=0 && !reduceMotion.matches) rollMarble(pts, from, cupY);
+    if(showMarble && from>=0) rollMarble(pts, from, cupY);
     else landed();
   }
   // send the marble down from the top and give the verdict once it has landed
@@ -882,7 +872,7 @@
     liveNum.textContent=v;
     const match = mode==="set" && v===target;
     // one pulse at the moment the sum hits the target
-    if(match && !liveNum.classList.contains("match") && !reduceMotion.matches){
+    if(match && !liveNum.classList.contains("match")){
       liveNum.animate([1,1.3,1].map(s=>({transform:`scale(${s})`})),{duration:320,easing:"ease-out"});
     }
     liveNum.classList.toggle("match", match);
@@ -938,7 +928,6 @@
   };
 
   function confetti(){
-    if(reduceMotion.matches)return;   // skip the falling pieces for reduced motion
     const cols=["#ff3b30","#2e9bff","#3ddc84","#ffcd2e","#b06bff"];
     for(let i=0;i<26;i++){
       const c=el("div","confetti");
