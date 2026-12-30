@@ -5,6 +5,7 @@ const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
+  "./baloo2.woff2",
   "./icon-192.png",
   "./icon-512.png",
   "./icon-512-maskable.png"

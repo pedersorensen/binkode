@@ -29,6 +29,7 @@ won't register, so it won't be installable that way.)
     index.html              the whole game
     manifest.webmanifest    PWA metadata
     sw.js                   service worker (offline cache)
+    baloo2.woff2            UI font (Baloo 2, latin subset, SIL OFL 1.1)
     icon-192/512/maskable   app icons
     make-icons.py           regenerates the icons
     CLAUDE.md               context for Claude Code

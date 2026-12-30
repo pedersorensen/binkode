@@ -22,6 +22,8 @@ works over http(s)** (localhost counts as secure for the same machine).
   and refreshes the cache in the background, so an installed copy shows a
   change on its second launch. A new file must be added to `ASSETS` to work
   offline from the first launch.
+- `baloo2.woff2` — the UI font: the latin subset of the Baloo 2 variable font
+  (weights 400–800, SIL Open Font License), served from the folder.
 - `icon-*.png` — app icons.
 - `make-icons.py` — regenerates the icons (Pillow). Edit here, don't hand-paint.
 
@@ -85,7 +87,8 @@ Helpers: `maxVal()`, `place(i)`, `bitOf(v,i)`, `currentValue()`,
 - **Levels are manual** via the "Cifre: 4/5/6" picker and must stay put — no
   auto-advancing difficulty.
 - Win feedback is calm: a star/🎯, one short praise word, confetti, a Next button.
-- No external libs, no localStorage/sessionStorage. Single file.
+- No external libs, no localStorage/sessionStorage. All markup, CSS and JS in
+  the single `index.html`; the font and the icons are the only other assets.
 - Avoid giving away answers: be careful any new mode doesn't print the target
   number where it shouldn't (see the label rules at the end of `buildSlots()`).
 
