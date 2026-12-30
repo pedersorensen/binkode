@@ -405,8 +405,9 @@
   let guessOver = false;     // Gæt tallet: round finished
   let shownBits = null;      // lever states the marble last rolled for
   let gateBits = [];         // lever states the gates were last drawn for
-  let checking = false;      // Tjek: "roll" while the marble runs, "shown" after a miss
-  let hintTimer, winTimer, checkTimer, marbleRaf = 0;
+  let afterRoll = null;      // verdict waiting for the marble to land; input is held meanwhile
+  let holdPath = false;      // keep the path up for a moment after a miss
+  let hintTimer, winTimer, holdTimer, marbleRaf = 0;
 
   // tree geometry in px; the lever column and the cups read it from CSS
   const TOP_Y = 24, ROW_H = 48, CUP_H = 22;
@@ -436,8 +437,8 @@
   // ---------- build a new round ----------
   function newRound(){
     locked=false;
-    clearTimeout(winTimer); clearTimeout(hintTimer); clearTimeout(checkTimer);
-    checking=false;
+    clearTimeout(winTimer); clearTimeout(hintTimer); clearTimeout(holdTimer);
+    afterRoll=null; holdPath=false;
     hintBit=-1; answerSet=[]; shownBits=null;
     target = randomNumber(target);
     // Læs tallet shows the levers set to the target; the kid reads the value
@@ -475,8 +476,8 @@
         b.setAttribute("aria-label","Håndtag "+place(i));
         b.appendChild(el("span","knob"));
         b.onclick=()=>{
-          if(locked||checking==="roll"||mode!=="set")return;
-          clearTimeout(checkTimer); checking=false;
+          if(locked||afterRoll||mode!=="set")return;
+          clearTimeout(holdTimer); holdPath=false;
           bitsState[i]^=1; render();
         };
         wrap.append(pow,b);
@@ -575,8 +576,8 @@
     // nodes shrink where a row gets crowded
     const radius=depth=> Math.min(4, Math.max(1.5, W/(1<<depth)*0.3));
 
-    // Tjek shows the path even when the preview is off
-    const pathVal = guess ? cand : ((preview || checking) ? currentValue() : null);
+    // a verdict roll shows the path even when the preview is off
+    const pathVal = guess ? cand : ((preview || afterRoll || holdPath) ? currentValue() : null);
     const hasPath = pathVal!=null;
     const pathCls = guess ? " cand" : " taken";
     // guess mode: a branch is "alive" if its range overlaps [gLo,gHi]
@@ -639,8 +640,9 @@
     }
     for(const leaf of level) nodes+=dot(leaf,leafY,n);
 
-    // marble: parks in the cup under its leaf
-    const showMarble = hasPath && !guess;
+    // marble: parks in the cup under its leaf. Guess mode has one only while
+    // a guess is dropping
+    const showMarble = hasPath && (!guess || !!afterRoll);
     const cupY=H+CUP_H/2;
     let marble="";
     if(showMarble){
@@ -663,13 +665,30 @@
     gateBits=bitsState.slice();
 
     // roll from the highest fork whose lever changed; from the top on a new
-    // round or a check; not at all when the levers are as the marble last
-    // saw them. A check that has nothing to roll gets its verdict at once
+    // round or for a verdict; not at all when the levers are as the marble
+    // last saw them. A verdict with nothing to roll is given at once
     let from=0;
     if(shownBits && shownBits.length===n) from=bitsState.findIndex((b,i)=>b!==shownBits[i]);
     shownBits = showMarble ? bitsState.slice() : null;
     if(showMarble && from>=0 && !reduceMotion.matches) rollMarble(pts, from, cupY);
-    else if(checking==="roll") finishCheck();
+    else landed();
+  }
+  // send the marble down from the top and give the verdict once it has landed
+  function rollThen(verdict){
+    clearTimeout(holdTimer); clearTimeout(hintTimer);
+    hintBit=-1; holdPath=false; shownBits=null;
+    afterRoll=verdict;
+    render();
+  }
+  function landed(){
+    const verdict=afterRoll;
+    afterRoll=null;
+    if(verdict) verdict();
+  }
+  // a miss leaves the path up for a moment, also when the preview is off
+  function holdPathBriefly(){
+    holdPath=true;
+    holdTimer=setTimeout(()=>{ holdPath=false; render(); },1500);
   }
 
   // roll the marble along the rails from fork `from` down into its cup
@@ -698,29 +717,20 @@
       slabsEl.querySelector(".lit")?.animate(
         [1,1.4,1].map(s=>({transform:`translateX(-50%) scale(${s})`})),
         {duration:280,easing:"ease-out"});
-      if(checking==="roll") finishCheck();
+      landed();
     };
     step(t0);
   }
 
-  // Tjek: send the marble down from the top, and judge once it has landed
+  // Tjek: the marble shows where the levers lead before the verdict
   function check(){
-    if(locked || checking==="roll") return;
-    clearTimeout(checkTimer); clearTimeout(hintTimer);
-    hintBit=-1; shownBits=null;
-    checking="roll";
-    render();
-  }
-  function finishCheck(){
-    if(currentValue()===target){
-      checking=false; locked=true;
-      winTimer=setTimeout(win,350);
-      return;
-    }
-    // a miss: gentle wobble, no scolding. The path stays up for a moment
-    checking="shown";
-    nudge();
-    checkTimer=setTimeout(()=>{ checking=false; render(); },1500);
+    if(locked || afterRoll) return;
+    rollThen(()=>{
+      if(currentValue()===target){ locked=true; winTimer=setTimeout(win,350); return; }
+      // a miss: gentle wobble, no scolding
+      nudge();
+      holdPathBriefly();
+    });
   }
 
   function buildPrompt(){
@@ -761,9 +771,12 @@
     answersEl.innerHTML="";
     answerSet.forEach(v=>{
       const b=mk(v,"",()=>{
-        if(locked)return;
-        if(v===target){ win(); }
-        else { b.classList.add("wrong"); setTimeout(()=>b.classList.remove("wrong"),300);}
+        if(locked || afterRoll) return;
+        rollThen(()=>{
+          if(v===target){ locked=true; winTimer=setTimeout(win,350); return; }
+          b.classList.add("wrong"); setTimeout(()=>b.classList.remove("wrong"),300);
+          holdPathBriefly();
+        });
       });
       answersEl.appendChild(b);
     });
@@ -798,7 +811,7 @@
   }
 
   // ---------- Gæt tallet: binary search ----------
-  const canGuess = ()=> mode==="guess" && !guessOver && !locked;
+  const canGuess = ()=> mode==="guess" && !guessOver && !locked && !afterRoll;
   const inRange = n => n>=gLo && n<=gHi;
   const clampToRange = n => Math.min(gHi, Math.max(gLo, n));
   function slotAt(clientX){
@@ -833,7 +846,13 @@
     else return;
     e.preventDefault();
   };
+  // a guess drops a marble down the candidate's path; the answer comes once
+  // it has landed
   function guessSlot(n){
+    cand=n;
+    rollThen(()=>judgeGuess(n));
+  }
+  function judgeGuess(n){
     cand=null;
     lastGuess=n;
     guesses++;
@@ -880,6 +899,7 @@
     flagHint(bitsState.indexOf(1));
   }
   function flagHint(i){
+    if(afterRoll) return;
     hintBit=i;
     clearTimeout(hintTimer);
     render();

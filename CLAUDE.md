@@ -73,9 +73,6 @@ Helpers: `maxVal()`, `place(i)`, `bitOf(v,i)`, `currentValue()`,
 
 ## Modes (the `mode` variable; switch buttons map in `MODES`)
 - **set** ("Sæt tallet") — number shown; child flips levers; *Tjek* / *Hjælp*.
-  *Tjek* sends the marble down from the top, path shown even when the preview
-  is off, and gives its verdict once the marble has landed (`check()`,
-  `finishCheck()`).
 - **read** ("Læs tallet") — levers preset to target; 4 answer choices. The lit
   slot's number is **hidden** on purpose (reading the value is the question).
 - **count** ("Tæl op") — read-only levers; +1 / −1 / Nulstil drive `countVal`;
@@ -85,7 +82,13 @@ Helpers: `maxVal()`, `place(i)`, `bitOf(v,i)`, `currentValue()`,
   half of the tree dims. The slot row is one control: press and slide to move
   the candidate (`cand`), let go to guess; arrow keys and Enter do the same.
   The win card counts the guesses and compares them with `bits`, the number
-  that halving always achieves. No marble in this mode.
+  that halving always achieves. The only marble here is the one a guess drops.
+
+**The marble drops before the verdict.** *Tjek* in set mode, an answer in read
+mode and a guess in guess mode all go through `rollThen(verdict)`: the marble
+rolls from the top, with its path shown even when the preview is off, and the
+verdict runs once it has landed. Input is held while `afterRoll` is set. A new
+kind of answer should use `rollThen()` too, not report at once.
 
 ## Conventions / decisions already made (keep these)
 - Danish, simple words, friendly. No scary or complex copy.
