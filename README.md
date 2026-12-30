@@ -20,8 +20,8 @@ won't register, so it won't be installable that way.)
 
 ## Edit
 - Game = `index.html` (markup, CSS in `<style>`, JS in one IIFE at the bottom).
-- After changing `index.html`, **bump the cache name in `sw.js`**
-  (`const CACHE = "binkode-vN"`) so installed copies refresh.
+- Installed copies pick up a change on their second launch: `sw.js` answers
+  from its cache and refreshes that cache in the background.
 - Icons: edit `make-icons.py` and run it (`pip install pillow` first); don't
   hand-edit the PNGs.
 

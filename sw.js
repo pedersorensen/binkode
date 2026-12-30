@@ -1,5 +1,6 @@
-// BinKode service worker — cache the app shell so it runs fully offline.
-const CACHE = "binkode-v5";
+// BinKode service worker — serve the app shell from cache so it runs fully
+// offline, and refresh the cache in the background on every request.
+const CACHE = "binkode-v6";
 const ASSETS = [
   "./",
   "./index.html",
@@ -24,8 +25,19 @@ self.addEventListener("activate", (e) => {
 });
 
 self.addEventListener("fetch", (e) => {
-  if (e.request.method !== "GET") return;
+  const req = e.request;
+  if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
   e.respondWith(
-    caches.match(e.request).then((hit) => hit || fetch(e.request))
+    caches.open(CACHE).then(async (cache) => {
+      const key = req.url.split("?")[0];
+      const hit = await cache.match(key);
+      const fresh = fetch(key, { cache: "no-cache" }).then((res) => {
+        if (res.ok) cache.put(key, res.clone());
+        return res;
+      });
+      if (!hit) return fresh;
+      e.waitUntil(fresh.catch(() => {}));
+      return hit;
+    })
   );
 });

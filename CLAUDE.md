@@ -18,8 +18,10 @@ works over http(s)** (localhost counts as secure for the same machine).
 ## Files
 - `index.html` — the entire game (markup + CSS + JS in one file).
 - `manifest.webmanifest` — PWA metadata.
-- `sw.js` — service worker, cache-first offline. **Bump `CACHE` ("binkode-vN")
-  whenever `index.html` changes**, or installed copies won't update.
+- `sw.js` — service worker, stale-while-revalidate: it answers from the cache
+  and refreshes the cache in the background, so an installed copy shows a
+  change on its second launch. A new file must be added to `ASSETS` to work
+  offline from the first launch.
 - `icon-*.png` — app icons.
 - `make-icons.py` — regenerates the icons (Pillow). Edit here, don't hand-paint.
 
